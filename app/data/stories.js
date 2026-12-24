@@ -1,0 +1,85 @@
+/* "Tell me about something you built", once for each project. The points are what makes
+   the answer good, not a script. Change any number that isn't true for you. */
+SD.stories = {
+  mailroom: {
+    name: "mailroom",
+    about: "One email service for all your apps, with shared limits and one do-not-send list.",
+    lessons: ["limits", "idempotency", "queues"],
+    question: "Tell me about something you built that other code depends on.",
+    push: "Each app could have called the email provider itself. What did you get for the extra moving part?",
+    points: [
+      "What it does and for whom, in one sentence: one service that your apps call to send email.",
+      "The hard part: the apps share one sending account, so one bad app can use up everyone's limit or spoil its reputation.",
+      "A decision with its number, such as five counters checked before every send, or 300 of every 2,500 emails kept for sign-in links.",
+      "The price: each send waits for several trips to the database, and when this one service is down, no app can send.",
+      "What breaks first as it grows, with a number, or what you'd change.",
+    ],
+    model: [
+      "mailroom is a service that eleven of my apps call when they need to send an email, such as a sign-in link or an alert. They share one sending account, so they share its limits and its reputation. One app with a bug could use up everyone's email, or get the whole account blocked. That was the hard part.",
+      "So before each email, mailroom takes one from five counters: this address today, this app today, this app this month, all apps today, and all apps in the last 32 days. Each one is a single atomic statement in the database, so two requests can't both take the last place. The total is 2,500 in 32 days, and 300 of those are kept for sign-in links, because someone locked out is worse than a digest that arrives late.",
+      "The price is time and dependence. Every send waits for several trips to the database, and if mailroom is down, no app can send. There's also a gap I accepted: if the provider takes an email and its answer gets lost, the retry sends it again.",
+      "What breaks first is the monthly cap, not the code. At 40 emails a day, ordinary mail runs out at 1.7 times the traffic. The first thing I'd change is the dead-letter queue. Delivery reports that fail nine times end up there, and nothing reads it.",
+    ],
+  },
+  "open-ping": {
+    name: "OpenPing",
+    about: "Uptime monitoring and status pages that run inside your own Cloudflare account.",
+    lessons: ["alerts", "latency", "timeouts"],
+    question: "Tell me about something you built that has to work when nobody is watching.",
+    push: "Who tells you when your monitor is the thing that's down?",
+    points: [
+      "What it does, in one sentence: it checks websites on a schedule and tells you when one goes down.",
+      "The hard part: telling a real outage from a blip, without taking too long about it.",
+      "A decision with its number, such as a second check 5 seconds later from another region before anyone is told.",
+      "The price: with 12 minutes between runs, a short outage can be missed, and a real one can last about 12 minutes before anyone hears.",
+      "What breaks first as it grows, with a number, or what you'd change.",
+    ],
+    model: [
+      "OpenPing is an uptime monitor that runs inside your own Cloudflare account. Every 12 minutes a scheduled run checks your websites, and it sends an email, chat or phone message when one goes down.",
+      "The hard part is telling a real outage from a blip. If you alert on every failed check, people stop reading the alerts. So when a check fails, it waits 5 seconds and checks again from another region. Only two failures in a row open an incident. The incident and its alerts are saved in one database transaction, so a crash can't leave an outage that nobody gets told about.",
+      "The price is time. With 12 minutes between runs, an outage can last about 12 minutes before anyone hears, and a short one can be missed completely.",
+      "What breaks first is the number of requests one run may make. On the free plan that's about 37 websites. Past that, some of them wait for the next run. And nothing outside notices when its own runs stop. The status page says that monitoring is delayed, but nobody gets a message. I'd have something separate expect a ping from every run, and shout when one is missing.",
+    ],
+  },
+  "comms-hub": {
+    name: "Comms Hub",
+    about: "A phone system for a business number, with an AI receptionist, voicemail and a backup.",
+    lessons: ["failover", "retries", "limits"],
+    question: "Tell me about a time you planned for something to fail.",
+    push: "Why not just run a second copy of the same service?",
+    points: [
+      "What it does, in one sentence: it screens calls to a business number, then hands them to an AI receptionist or takes a voicemail.",
+      "The hard part: a failed call can't be tried again later, because a person is on the line.",
+      "A decision with its number, such as a second, tiny Worker that shares no code, takes over when the main one fails, and checks it every 5 minutes.",
+      "The price: the backup does much less, and there are two things to deploy and keep in step.",
+      "What breaks first as it grows, with a number, or what you'd change.",
+    ],
+    model: [
+      "Comms Hub is a phone system for a business number. It screens each call, then hands it to an AI receptionist or takes a voicemail, and emails a summary.",
+      "The hard part is that a failed call can't be tried again later. There's a person on the line. So there are two Workers. The main one does everything and needs its database. The second is very small, has no database, and shares no code with the first. A second copy of the same Worker would break from the same bad change. When the main one doesn't answer, the phone company sends the call to the small one, which hands it to the receptionist, or apologizes and hangs up.",
+      "The small one also checks the main one every 5 minutes, and sends an email after two failures in a row, so one blip doesn't wake anyone.",
+      "The price is that the backup does much less. It can't take a voicemail, for example. And there are two things to deploy and keep in step.",
+      "What I'd fix first is that two-in-a-row rule. If the main one fails every other check, the count goes back to zero each time, and no email is ever sent. I'd count the failures in the last hour instead.",
+    ],
+  },
+  "n8builds-admin": {
+    name: "n8builds admin",
+    about: "One private page that gathers the numbers from everything you run.",
+    lessons: ["timeouts", "caching", "owners"],
+    question: "Tell me about something you built on top of services you don't control.",
+    push: "The page says that everything is fine. Why should I believe it?",
+    points: [
+      "What it does, in one sentence: one page gathers the numbers from GitHub, analytics, error reports and your own apps.",
+      "The hard part: any of the sources can be slow or down, and the page shouldn't be.",
+      "A decision with its number, such as asking all of them at once, with 6 seconds each, and keeping answers for 5 minutes.",
+      "The price: a number can be old, and the tile doesn't say how old.",
+      "What breaks first as it grows, with a number, or what you'd change.",
+    ],
+    model: [
+      "It's a private dashboard for everything I run. One page gathers numbers from GitHub, Google Analytics, Sentry, Cloudflare and my own apps, and puts what needs attention at the top.",
+      "The hard part is that it depends on about 17 sources, and any of them can be slow or down. Asked one after another, one bad source would hold up all the rest. So they all start at the same time, and each gets 6 seconds. After that its tile says it's slow, and the rest of the page is there. Most answers are also kept for 5 minutes. Once they're older than that, I still show the old one straight away and fetch a new one behind it.",
+      "The price is that a number can be old, and the tile doesn't say how old. If I open the page once a day, I may be looking at yesterday.",
+      "What I'd fix first is a failed read that looks like good news. If GitHub doesn't answer, the security tile counts no open alerts and turns green. It should say that it doesn't know. A dashboard that's wrong when things break is worse than none.",
+    ],
+  },
+};

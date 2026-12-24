@@ -1,0 +1,235 @@
+/* A small whiteboard: boxes you add and move, and arrows between them.
+   Used in sketch exercises and in the mock interviews. */
+{
+  const { h, s } = SD;
+  const W = 132;
+  const H = 52;
+
+  /** SD.whiteboard({ id, parts: ["Queue", ...], value: { boxes, lines }, onchange }) */
+  SD.whiteboard = ({ id, parts = [], value, onchange, height = 380 }) => {
+    let boxes = (value?.boxes || []).map((b) => ({ ...b }));
+    let lines = (value?.lines || []).map((l) => ({ ...l }));
+    let chosen = null; // { box } or { line }
+    let joining = null; // the box an arrow is being drawn from
+    let width = 640;
+    let count = boxes.reduce((n, b) => Math.max(n, b.id), 0);
+
+    const svg = s("svg", { height, role: "group", "aria-label": "Your whiteboard" });
+    const surface = h("div.wb-surface", null, svg);
+    const bar = h("div.row.wb-bar");
+    const note = h("p.small.quiet", { role: "status" });
+    const field = h("input", { type: "text", id: `wb-${id}`, placeholder: "Or name your own box", maxlength: 28, autocomplete: "off" });
+    const chips = h("div.wb-chips", null, parts.map((p) => h("button", { type: "button", onclick: () => put(p) }, p)));
+    const form = h("form.wb-form", { onsubmit: (e) => (e.preventDefault(), field.value.trim() && put(field.value.trim()), (field.value = "")) }, field, h("button", { type: "submit" }, "Add"));
+    const el = h("div.wb.stack-gap", null, chips, form, h("div.wb-tools", null, bar, note), surface);
+
+    const save = () => onchange?.({ boxes, lines });
+    const px = (b) => [Math.max(W / 2 + 2, Math.min(width - W / 2 - 2, b.x * width)), Math.max(H / 2 + 2, Math.min(height - H / 2 - 2, b.y))];
+
+    function put(name) {
+      const across = Math.max(1, Math.floor(width / (W + 36)));
+      const n = boxes.length;
+      boxes.push({ id: ++count, name, x: ((n % across) + 0.5) / across, y: 48 + Math.floor(n / across) * 92 });
+      chosen = { box: count };
+      joining = null;
+      draw();
+      save();
+    }
+    /** Where the edge of a box meets a line going to (x, y). */
+    function edge([cx, cy], [x, y], pad = 0) {
+      const dx = x - cx;
+      const dy = y - cy;
+      const k = Math.min((W / 2 + pad) / (Math.abs(dx) || 0.001), (H / 2 + pad) / (Math.abs(dy) || 0.001));
+      return [cx + dx * k, cy + dy * k];
+    }
+    function choose(what) {
+      chosen = what;
+      draw();
+    }
+    function press(b) {
+      if (joining && joining !== b.id) {
+        if (!lines.some((l) => l.from === joining && l.to === b.id)) lines.push({ from: joining, to: b.id, label: "" });
+        chosen = { line: lines.length - 1 };
+        joining = null;
+        draw();
+        save();
+      } else choose({ box: b.id });
+    }
+
+    function draw() {
+      width = surface.clientWidth || 640;
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      const find = Object.fromEntries(boxes.map((b) => [b.id, b]));
+      const out = [];
+      lines.forEach((l, i) => {
+        const a = px(find[l.from]);
+        const b = px(find[l.to]);
+        const twin = lines.some((m) => m.from === l.to && m.to === l.from);
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const off = twin ? 9 : 0;
+        const nx = (-(b[1] - a[1]) / len) * off;
+        const ny = ((b[0] - a[0]) / len) * off;
+        const p = edge([a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny]);
+        const q = edge([b[0] + nx, b[1] + ny], [a[0] + nx, a[1] + ny], 2);
+        const ang = Math.atan2(q[1] - p[1], q[0] - p[0]);
+        const tip = [q, [q[0] - 12 * Math.cos(ang - 0.42), q[1] - 12 * Math.sin(ang - 0.42)], [q[0] - 12 * Math.cos(ang + 0.42), q[1] - 12 * Math.sin(ang + 0.42)]];
+        const on = chosen?.line === i;
+        out.push(
+          s(
+            "g.wb-line" + (on ? ".on" : ""),
+            { tabindex: 0, role: "button", "aria-label": `Line from ${find[l.from].name} to ${find[l.to].name}${l.label ? ", " + l.label : ""}`, onclick: () => choose({ line: i }), onkeydown: (e) => (e.key === "Enter" ? choose({ line: i }) : e.key === "Delete" && drop({ line: i })) },
+            s("line.hit", { x1: p[0], y1: p[1], x2: q[0], y2: q[1] }),
+            s("line.ink", { x1: p[0], y1: p[1], x2: q[0] - 8 * Math.cos(ang), y2: q[1] - 8 * Math.sin(ang) }),
+            s("path.tip", { d: `M${tip.map((t) => t.join(" ")).join("L")}Z` }),
+            l.label ? s("text.linklabel", { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2 - 6, "text-anchor": "middle" }, l.label) : null,
+          ),
+        );
+      });
+      for (const b of boxes) {
+        const [x, y] = px(b);
+        const words = b.name.length > 15 && b.name.includes(" ") ? halves(b.name) : [b.name];
+        const g = s(
+          "g.wb-box" + (chosen?.box === b.id ? ".on" : "") + (joining === b.id ? ".from" : ""),
+          { transform: `translate(${x} ${y})`, tabindex: 0, role: "button", "aria-label": b.name, "data-id": b.id },
+          s("rect", { x: -W / 2, y: -H / 2, width: W, height: H, rx: 5 }),
+          words.map((t, i) => s("text", { "text-anchor": "middle", y: words.length === 1 ? 5 : i * 17 - 3 }, t)),
+        );
+        g.addEventListener("pointerdown", (e) => grab(e, b, g));
+        g.addEventListener("keydown", (e) => {
+          const move = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] }[e.key];
+          if (move) {
+            e.preventDefault();
+            const [bx, by] = px(b);
+            b.x = (bx + move[0]) / width;
+            b.y = by + move[1];
+            redraw(b.id);
+            save();
+          } else if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            press(b);
+            svg.querySelector(`[data-id="${b.id}"]`)?.focus();
+          } else if (e.key === "Delete") drop({ box: b.id });
+        });
+        out.push(g);
+      }
+      if (!boxes.length)
+        ["Choose a part above to put it here.", "Drag to move it. Tap it, then tap", "another, to join them with an arrow."].forEach((t, i) =>
+          out.push(s("text.wb-empty", { x: width / 2, y: height / 2 - 14 + i * 24, "text-anchor": "middle" }, t)),
+        );
+      svg.replaceChildren(...out);
+      tools(find);
+    }
+    function redraw(focus) {
+      draw();
+      svg.querySelector(`[data-id="${focus}"]`)?.focus();
+    }
+    function halves(name) {
+      const words = name.split(" ");
+      let best = [name];
+      let least = Infinity;
+      for (let i = 1; i < words.length; i++) {
+        const two = [words.slice(0, i).join(" "), words.slice(i).join(" ")];
+        const most = Math.max(two[0].length, two[1].length);
+        if (most < least) [best, least] = [two, most];
+      }
+      return best;
+    }
+
+    function grab(e, b, g) {
+      e.preventDefault();
+      const start = [e.clientX, e.clientY];
+      const at = px(b);
+      let moved = false;
+      svg.setPointerCapture(e.pointerId);
+      const move = (ev) => {
+        const dx = ev.clientX - start[0];
+        const dy = ev.clientY - start[1];
+        if (!moved && Math.hypot(dx, dy) < 6) return;
+        moved = true;
+        b.x = Math.max(W / 2, Math.min(width - W / 2, at[0] + dx)) / width;
+        b.y = Math.max(H / 2, Math.min(height - H / 2, at[1] + dy));
+        draw();
+      };
+      const up = () => {
+        svg.removeEventListener("pointermove", move);
+        svg.removeEventListener("pointerup", up);
+        svg.removeEventListener("pointercancel", up);
+        if (moved) save();
+        else press(b);
+      };
+      svg.addEventListener("pointermove", move);
+      svg.addEventListener("pointerup", up);
+      svg.addEventListener("pointercancel", up);
+    }
+
+    function drop(what) {
+      if (what.box !== undefined) {
+        boxes = boxes.filter((b) => b.id !== what.box);
+        lines = lines.filter((l) => l.from !== what.box && l.to !== what.box);
+      } else lines.splice(what.line, 1);
+      chosen = joining = null;
+      draw();
+      save();
+    }
+    function tools(find) {
+      const button = (text, fn) => h("button", { type: "button", onclick: fn }, text);
+      if (joining) {
+        note.textContent = `Now choose the box that ${find[joining].name} points to.`;
+        bar.replaceChildren(button("Cancel", () => ((joining = null), draw())));
+      } else if (chosen?.box && find[chosen.box]) {
+        const b = find[chosen.box];
+        note.textContent = "";
+        bar.replaceChildren(h("strong", null, b.name), button("Draw an arrow from it", () => ((joining = b.id), draw())), button("Remove", () => drop(chosen)));
+      } else if (chosen?.line !== undefined && lines[chosen.line]) {
+        const l = lines[chosen.line];
+        const label = h("input", { type: "text", value: l.label || "", placeholder: "What does it carry?", maxlength: 24, "aria-label": "What this line carries" });
+        label.addEventListener("change", () => {
+          l.label = label.value.trim();
+          draw();
+          save();
+        });
+        note.textContent = "";
+        bar.replaceChildren(
+          h("strong", null, `${find[l.from].name} to ${find[l.to].name}`),
+          label,
+          button("Turn it round", () => {
+            [l.from, l.to] = [l.to, l.from];
+            draw();
+            save();
+          }),
+          button("Remove", () => drop(chosen)),
+        );
+      } else {
+        bar.replaceChildren();
+        note.textContent = boxes.length ? "Drag to move. Choose a box to draw an arrow from it." : "";
+      }
+    }
+    svg.addEventListener("pointerdown", (e) => {
+      if (e.target === svg && (chosen || joining)) {
+        chosen = joining = null;
+        draw();
+      }
+    });
+    new ResizeObserver(() => surface.clientWidth !== width && draw()).observe(surface);
+    draw();
+    return {
+      el,
+      get value() {
+        return { boxes, lines };
+      },
+      /** The drawing in words, for checking and for Claude. */
+      describe() {
+        const find = Object.fromEntries(boxes.map((b) => [b.id, b.name]));
+        const joined = new Set(lines.flatMap((l) => [l.from, l.to]));
+        return [
+          ...lines.map((l) => `${find[l.from]} -> ${find[l.to]}${l.label ? ` (${l.label})` : ""}`),
+          ...boxes.filter((b) => !joined.has(b.id)).map((b) => `${b.name} (not connected to anything)`),
+        ].join("\n");
+      },
+      has: (from, to) => {
+        const find = Object.fromEntries(boxes.map((b) => [b.id, b.name.toLowerCase()]));
+        return lines.some((l) => find[l.from] === from.toLowerCase() && find[l.to] === to.toLowerCase());
+      },
+    };
+  };
+}

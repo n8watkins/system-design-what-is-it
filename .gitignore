@@ -1,0 +1,4 @@
+# Extra pages about a private project. They live only in the published page.
+app/private/
+.DS_Store
+node_modules/
