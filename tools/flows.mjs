@@ -33,11 +33,18 @@ function standins(slow) {
   const asked = (window.asked = []);
   const spoken = (window.spoken = []);
   const fail = (code) => Promise.reject({ code, message: code });
+  const think = async (signal) => {
+    const until = Date.now() + (await window.standinThink());
+    while (Date.now() < until) {
+      if (signal?.aborted) throw { code: "cancelled", message: "cancelled" };
+      await wait(20);
+    }
+  };
   async function sample(input, o = {}) {
     asked.push(input);
     const turns = typeof input === "string" ? [{ role: "user", content: input }] : input;
     if (!Array.isArray(turns) || turns[0].role !== "user" || turns.at(-1).role !== "user" || turns.some((t) => !t.content)) return fail("invalid_request");
-    await wait(60);
+    await think(o.signal);
     const mode = await window.standinMode();
     if (mode !== "good") return fail(mode);
     const text = `Question ${asked.length} from Claude: how many a second is that?`;
@@ -48,12 +55,13 @@ function standins(slow) {
   }
   sample.json = async (input) => {
     asked.push(input);
-    await wait(60);
+    await think();
     const mode = await window.standinMode();
+    if (mode === "odd marks") return /Mark each/.test(input) ? { got: [true, true] } : { requirements: 4 };
     if (mode !== "good") return fail(mode);
     if (/marking a finished system design interview/.test(input)) return { requirements: { score: 4, why: "You asked how many." }, estimates: { score: 2, why: "No peak." }, design: { score: 3, why: "It holds together." }, depth: { score: 3, why: "One failure covered." }, tradeoffs: { score: 2, why: "Named one." }, communication: { score: 4, why: "Clear." }, best: "Asking about bursts first.", fix: "Work out the peak before you draw." };
     if (/Push back once/.test(input)) return { heard: "You named the key.", push: "What happens if the server crashes in between?" };
-    if (/Mark each point/.test(input)) return { got: [true, true, false, true, false, false], fix: "Say how you'd notice, with a number." };
+    if (/Mark each of the/.test(input)) return { got: Array.from({ length: /Mark each of the (\d+)/.exec(input)[1] }, (_, i) => i < 4 && i !== 2), fix: "Say how you'd notice, with a number." };
     if (/starting check/.test(input)) return Array.from({ length: 8 }, (_, i) => ({ rating: ["solid", "shaky", "missing"][i % 3], why: "One plain reason." }));
     return fail("invalid_json");
   };
@@ -66,22 +74,35 @@ function standins(slow) {
       return { doc, get: async () => (await wait(slow), { metadata: { fromCache: false }, docs: Object.entries(await window.standinAll()).map(([id, v]) => ({ id, exists: true, data: () => freeze(v) })) }) };
     },
   };
-  const hear = { partial: [], final: [], state: [] };
+  const hear = { partial: new Set(), final: new Set(), state: new Set() };
+  const tell = (kind, e) => [...hear[kind]].forEach((f) => f(e));
+  const on = (kind) => (f) => (hear[kind].add(f), () => hear[kind].delete(f));
+  let state = "idle";
+  const turn = (to, reason) => ((state = to), (window.microphone = to), tell("state", { state, reason }));
   const dictation = {
-    start() {
-      hear.state.forEach((f) => f({ state: "starting" }));
-      setTimeout(() => {
-        hear.state.forEach((f) => f({ state: "listening" }));
-        hear.partial.forEach((f) => f({ text: "hello wor" }));
-        hear.final.forEach((f) => f({ text: "hello world" }));
-        hear.partial.forEach((f) => f({ text: "" }));
-      }, 80);
-      return Promise.resolve();
+    async start() {
+      if (state !== "idle") return;
+      turn("starting");
+      await wait(40);
+      turn("listening");
+      tell("partial", { text: "hello wor" });
+      tell("final", { text: "hello world" });
+      tell("partial", { text: "" });
+      await wait(20);
+      tell("partial", { text: "and the last wor" });
     },
-    stop: () => (hear.state.forEach((f) => f({ state: "idle", reason: "stopped" })), Promise.resolve()),
-    onPartial: (f) => (hear.partial.push(f), () => {}),
-    onFinal: (f) => (hear.final.push(f), () => {}),
-    onState: (f) => (hear.state.push(f), () => {}),
+    async stop() {
+      if (state === "idle") return;
+      turn("finishing");
+      await wait(60);
+      tell("final", { text: " and the last words" });
+      tell("partial", { text: "" });
+      turn("idle", "stopped");
+    },
+    active: () => state !== "idle",
+    onPartial: on("partial"),
+    onFinal: on("final"),
+    onState: (f) => (state !== "idle" && setTimeout(() => f({ state })), on("state")(f)),
   };
   const tts = { speak: async (t) => (spoken.push(t), { playedMs: 1 }), stop: async () => {}, onState: () => () => {} };
   const all = { sample, db, user: { id: async () => "someone" }, dictation, tts };
@@ -97,22 +118,25 @@ function learner(name) {
     account,
     ok: (what, pass, more = "") => found.push([!!pass, what, more]),
     /** mode: "good", an error code Claude answers with, or "none" for a plain browser. */
-    async open(hash, { mode = "good", slow = 0, day = 0, device } = {}) {
+    async open(hash, { mode = "good", slow = 0, day = 0, device, wait = 400 + slow } = {}) {
       const context = await browser.newContext(device || { viewport: { width: 1280, height: 900 } });
       const page = await context.newPage();
       page.setDefaultTimeout(5000);
       page.wrong = await listen(page);
+      page.mode = mode; // a journey can change it on the way
+      page.think = 60; // how long Claude takes, in ms
       pages.push(page);
       if (day) await page.clock.setFixedTime(new Date(Date.now() + day * 864e5));
       if (mode !== "none") {
         await page.exposeFunction("standinSet", (id, v) => void (account[id] = v));
         await page.exposeFunction("standinAll", () => account);
         await page.exposeFunction("standinDelete", (id) => void delete account[id]);
-        await page.exposeFunction("standinMode", () => mode);
+        await page.exposeFunction("standinMode", () => page.mode);
+        await page.exposeFunction("standinThink", () => page.think);
         await page.addInitScript(standins, slow);
       }
       await page.goto(home + "#" + hash);
-      await page.waitForTimeout(400 + slow);
+      await page.waitForTimeout(wait);
       return page;
     },
     shot: (page, what) => (shots ? page.screenshot({ path: join(shots, `${name}-${what}.png`), fullPage: true }) : null),
@@ -138,6 +162,12 @@ const say = async (page, scope, text = ANSWER) => {
   await page.waitForTimeout(350);
 };
 const button = (page, text) => page.locator("button", { hasText: text });
+/** Finishes an interview. Early on it asks whether they're sure. */
+const finish = async (page) => {
+  await button(page, "Finish and get marked").click();
+  await button(page, /^Finish with \d+ minutes left/).click();
+};
+const turns = (page) => page.locator(".talk .turn").count();
 /** Ticks the first boxes on the page. Fails when there aren't that many. */
 const tick = async (page, scope, many) => {
   for (let i = 0; i < many; i++) await page.locator(scope + " input[type=checkbox]").nth(i).check();
@@ -183,11 +213,14 @@ const journeys = {
     await button(page, "Speak").first().click();
     await page.waitForTimeout(200);
     it.ok("speech lands in the box", (await page.inputValue(".room textarea")) === "hello world");
+    await button(page, /^Stop$/).click();
+    it.ok("and so do the last words", await until(async () => (await page.inputValue(".room textarea")) === "hello world and the last words"));
+    await page.fill(".room textarea", "");
     await it.shot(page, "room");
     await page.reload();
     await page.waitForTimeout(500);
-    it.ok("it survives a reload", (await page.locator(".talk .turn").count()) === 5, `${await page.locator(".talk .turn").count()} turns`);
-    await button(page, "Finish and get marked").click();
+    it.ok("it survives a reload", (await turns(page)) === 5, `${await turns(page)} turns`);
+    await finish(page);
     await page.waitForTimeout(400);
     const report = await page.innerText("#main");
     it.ok("six scores, a total and one fix", /18 of 30/.test(report) && /Work out the peak before you draw/.test(report));
@@ -200,7 +233,7 @@ const journeys = {
     await say(page, ".room");
     await say(page, ".room");
     it.ok("the script takes over", /script takes over/.test(await page.innerText(".room")));
-    await button(page, "Finish and get marked").click();
+    await finish(page);
     await page.waitForTimeout(300);
     it.ok("the learner marks it", /Mark your interview/.test(await page.innerText("#main")));
     await tick(page, "#main", 9);
@@ -209,6 +242,116 @@ const journeys = {
     const report = await page.innerText("#main");
     it.ok("and gets a report", /of 30/.test(report) && /marked by you/.test(report));
     await it.open("interview-uptime", { mode: "not_granted" });
+  },
+
+  async "marking that fails the first time"(it) {
+    const page = await it.open("interview-email");
+    await button(page, "Start the clock").click();
+    await say(page, ".room");
+    page.mode = "upstream_error";
+    await finish(page);
+    const again = button(page, "Ask Claude again");
+    await again.waitFor();
+    it.ok("it says why, and offers to ask again", /Claude didn't answer this time\. Mark yourself, or ask Claude again/.test(await page.innerText("#main")));
+    page.mode = "odd marks";
+    await again.click();
+    await page.waitForTimeout(300);
+    it.ok("marks that can't be read aren't shown as marks", /form this page can't read/.test(await page.innerText("#main")) && !/of 30/.test(await page.innerText("#main")));
+    await page.reload();
+    await page.waitForTimeout(500);
+    page.mode = "good";
+    await again.click();
+    await page.waitForTimeout(400);
+    it.ok("Claude marks it after all", /18 of 30/.test(await page.innerText("#main")) && /marked by Claude/.test(await page.innerText("#main")));
+    // The same at the end of a lesson or a story.
+    const story = await it.open("story-mailroom", { mode: "odd marks" });
+    await say(story, "#main");
+    await say(story, "#main");
+    await button(story, "Ask Claude again").waitFor();
+    it.ok("two marks for five points isn't a score", !/You made \d of/.test(await story.innerText("#main")));
+    story.mode = "good";
+    await story.reload();
+    it.ok("both answers are still there, and get marked", await until(async () => /You made \d of|Ask Claude again/.test(await story.innerText("#main"))) && (await story.locator("#main .turn.me").count()) === 2);
+  },
+
+  async "nothing they said is lost"(it) {
+    const page = await it.open("interview-email");
+    await button(page, "Start the clock").click();
+    await page.fill(".room textarea", "The only answer, and it isn't sent.");
+    await finish(page);
+    await page.waitForTimeout(300);
+    const marked = await page.evaluate(() => window.asked.at(-1));
+    it.ok("Finish takes what's still in the box", /The only answer, and it isn't sent/.test(marked));
+    await button(page, "Go again").click();
+    it.ok("and the next interview starts with an empty one", (await page.inputValue(".room textarea")) === "" && (await turns(page)) === 1);
+    await button(page, "Speak").first().click();
+    await page.waitForTimeout(120);
+    await button(page, "Say it").click();
+    await until(async () => (await turns(page)) === 3);
+    it.ok("sending while they're speaking waits for the last words", (await page.locator(".talk .turn.me").innerText()).includes("hello world and the last words") && (await page.evaluate(() => window.microphone)) === "idle");
+    // They reload while the interviewer is thinking.
+    page.think = 1500;
+    await page.fill(".room textarea", ANSWER);
+    await button(page, "Say it").click();
+    await page.waitForTimeout(100);
+    await page.reload();
+    page.think = 60;
+    it.ok("a question that was on its way still comes", await until(async () => (await page.locator(".talk .turn").last().innerText()).includes("from Claude") && (await turns(page)) === 5), `${await turns(page)} turns`);
+    // The clock stands still while the interviewer thinks.
+    page.think = 2600;
+    const clock = () => page.innerText(".clock");
+    await page.fill(".room textarea", ANSWER);
+    await button(page, "Say it").click();
+    await page.locator(".talk", { hasText: "Thinking…" }).waitFor();
+    const before = await clock();
+    await page.waitForTimeout(2300);
+    it.ok("the clock waits for the interviewer", (await clock()) === before, `${before}, then ${await clock()}`);
+    // A story, left after the first answer.
+    const story = await it.open("story-mailroom");
+    await say(story, "#main");
+    await story.reload();
+    await story.waitForTimeout(400);
+    it.ok("half an answer is still there after a reload", (await story.locator("#main .turn.me").count()) === 1 && /crashes in between/.test(await story.innerText("#main")));
+    await say(story, "#main");
+    it.ok("and gets marked", await until(async () => /You made \d of/.test(await story.innerText("#main"))));
+  },
+
+  async "leaving while Claude is marking"(it) {
+    const page = await it.open("interview-email");
+    await button(page, "Start the clock").click();
+    await say(page, ".room");
+    page.think = 1500;
+    const before = await page.evaluate(() => window.asked.length);
+    await finish(page);
+    const go = (hash) => page.evaluate((h) => (location.hash = h), hash);
+    await go("map");
+    await page.waitForTimeout(200);
+    await go("interview-email");
+    await page.waitForTimeout(200);
+    it.ok("coming back shows that it's being marked", /Marking your interview/.test(await page.innerText("#main")));
+    it.ok("the report shows up by itself", await until(async () => /18 of 30/.test(await page.innerText("#main"))));
+    const { asked, saved } = await page.evaluate((n) => ({ asked: window.asked.length - n, saved: SD.store.get("interview-email").attempts.length }), before);
+    it.ok("Claude was asked once, and one attempt is saved", asked === 1 && saved === 1, `${asked} requests, ${saved} attempts`);
+    // The starting check does the same.
+    const check = await it.open("check");
+    check.think = 900;
+    await button(check, "Start").click();
+    for (let i = 0; i < 8; i++) await button(check, "I don't know").click(), await check.waitForTimeout(40);
+    for (const h of ["map", "check", "map", "check"]) await check.evaluate((x) => (location.hash = x), h), await check.waitForTimeout(60);
+    it.ok("the starting check is marked once", (await until(async () => /Where you are/.test(await check.innerText("#main")))) && (await check.evaluate(() => window.asked.length)) === 1);
+  },
+
+  async "going on with an interview on another device"(it) {
+    const page = await it.open("interview-email");
+    await button(page, "Start the clock").click();
+    for (let i = 0; i < 3; i++) await say(page, ".room");
+    await until(() => it.account["interview-email"]?.turns?.length === 7);
+    const other = await it.open("interview-email", { slow: 1500, wait: 100 });
+    await other.mouse.wheel(0, 200);
+    await button(other, "Start the clock").click();
+    it.ok("Start the clock goes on with it", await until(async () => (await turns(other)) === 7), `${await turns(other)} turns`);
+    await other.waitForTimeout(1200);
+    it.ok("and the account still has all of it", it.account["interview-email"].turns.length === 7);
   },
 
   async "the interview, by the script"(it) {
@@ -220,7 +363,7 @@ const journeys = {
     it.ok("every question once, in order, then a last word", heard.length === script.length + 2 && script.every((q, i) => heard[i + 1].includes(q)) && /everything I wanted to ask/.test(heard.at(-1)), `${heard.length} turns, the last: ${heard.at(-1)}`);
     await say(page, ".room");
     it.ok("after that it only says to finish", (await page.locator(".talk .turn.them").count()) === heard.length && /That was the last question/.test(await page.innerText(".room")));
-    await button(page, "Finish and get marked").click();
+    await finish(page);
     await tick(page, "#main", 2);
     await button(page, "See my marks").click();
     it.ok("the fix names the point that was missed", /Work on \w+.* The first point you missed was: "[A-Z]/.test(await page.innerText("#main")));

@@ -491,6 +491,7 @@
       board?.clear();
     };
     const run = setup(rig) || {};
+    let hold = () => {};
     if (board || run.tick) {
       const loop = SD.loop(el, (dt) => {
         board?.step(dt);
@@ -501,16 +502,17 @@
         run.tick?.(dt);
       });
       const pause = h("button.plain", { type: "button", "aria-pressed": "false" }, "Pause");
-      pause.addEventListener("click", () => {
-        loop.paused = !loop.paused;
-        pause.textContent = loop.paused ? "Run" : "Pause";
-        pause.setAttribute("aria-pressed", String(loop.paused));
-      });
+      hold = (paused) => {
+        loop.paused = paused;
+        pause.textContent = paused ? "Run" : "Pause";
+        pause.setAttribute("aria-pressed", String(paused));
+      };
+      pause.addEventListener("click", () => hold(!loop.paused));
       rig.loop = loop;
       controls.append(pause);
     }
     rig.run = run;
-    if (run.reset) controls.append(h("button.plain", { type: "button", onclick: () => (rig.stop(), run.reset()) }, "Start again"));
+    if (run.reset) controls.append(h("button.plain", { type: "button", onclick: () => (rig.stop(), hold(false), run.reset()) }, "Start again"));
     if (!controls.childNodes.length && !side.childNodes.length) desk.remove();
     return rig;
   };

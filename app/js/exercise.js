@@ -119,13 +119,18 @@
           check,
         ];
       };
-      go.addEventListener("click", () => {
-        if (box.field.value.trim().length < 20) {
+      let sent = false;
+      go.addEventListener("click", async () => {
+        if (sent) return;
+        sent = true;
+        const said = await box.read();
+        if (said.length < 20) {
+          sent = false;
           note.textContent = "Write one or two sentences first. The reasons are what you'd be marked on.";
           box.field.focus();
           return;
         }
-        const r = { picked, said: box.field.value.trim(), ok: false, shown: picked !== x.best, tries: 1 };
+        const r = { picked, said, ok: false, shown: picked !== x.best, tries: 1 };
         SD.undraft(box.field);
         form.remove();
         SD.swap(say, h("div.turn.me", null, h("p", null, h("strong", null, "You: "), x.options[picked].text), paras(r.said)), ...worked(r));

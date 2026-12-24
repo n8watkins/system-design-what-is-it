@@ -218,7 +218,7 @@
     }
   };
 
-  (async () => {
+  const first = (async () => {
     const [db, user] = await Promise.all([SD.use("db"), SD.use("user")]);
     const uid = db && user ? await user.id() : null;
     if (!uid) return;
@@ -260,6 +260,8 @@
     if (listeners.size) for (const fn of listeners) fn("*");
     else if (SD.shown && !begun) SD.show();
   })();
+  /** Resolves once the account's answers are here, or it's clear that they aren't coming soon. */
+  SD.store.ready = Promise.race([first.catch(() => {}), new Promise((r) => setTimeout(r, 5000))]);
 
   /* Unsent text in any box with an id survives a reload. */
   const drafts = {};

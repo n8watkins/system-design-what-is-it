@@ -198,6 +198,7 @@ label.field { display: grid; gap: 6px; font-weight: 600; font-family: var(--disp
 .segment button { border: 0; border-radius: 0; font-size: 16px; min-height: 44px; padding: 8px 14px; background: transparent; }
 .segment button + button { border-left: 2px solid var(--ink); }
 @media (max-width: 620px) {
+  .slider { width: 100%; }
   .segment { width: 100%; }
   .segment > div { flex-direction: column; width: 100%; }
   .segment button + button { border-left: 0; border-top: 2px solid var(--ink); }

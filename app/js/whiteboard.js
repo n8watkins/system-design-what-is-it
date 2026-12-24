@@ -5,6 +5,21 @@
   const W = 132;
   const H = 52;
 
+  /** A drawing in words, for Claude. Boxes with the same name get a number each. */
+  SD.drawing = (value) => {
+    const { boxes = [], lines = [] } = value || {};
+    const called = (b) => {
+      const same = boxes.filter((x) => x.name === b.name);
+      return same.length > 1 ? `${b.name} ${same.indexOf(b) + 1}` : b.name;
+    };
+    const find = Object.fromEntries(boxes.map((b) => [b.id, called(b)]));
+    const joined = new Set(lines.flatMap((l) => [l.from, l.to]));
+    return [
+      ...lines.map((l) => `${find[l.from]} -> ${find[l.to]}${l.label ? ` (${l.label})` : ""}`),
+      ...boxes.filter((b) => !joined.has(b.id)).map((b) => `${called(b)} (not connected to anything)`),
+    ].join("\n");
+  };
+
   /** SD.whiteboard({ id, parts: ["Queue", ...], value: { boxes, lines }, onchange }) */
   SD.whiteboard = ({ id, parts = [], value, onchange, height = 380 }) => {
     let boxes = (value?.boxes || []).map((b) => ({ ...b }));
@@ -57,7 +72,7 @@
     function press(b) {
       if (joining && joining !== b.id) {
         if (!lines.some((l) => l.from === joining && l.to === b.id)) lines.push({ from: joining, to: b.id, label: "" });
-        chosen = { line: lines.length - 1 };
+        chosen = { line: lines.findIndex((l) => l.from === joining && l.to === b.id) };
         joining = null;
         draw();
         save();
@@ -229,15 +244,7 @@
       get value() {
         return { boxes, lines, w: made };
       },
-      /** The drawing in words, for checking and for Claude. */
-      describe() {
-        const find = Object.fromEntries(boxes.map((b) => [b.id, b.name]));
-        const joined = new Set(lines.flatMap((l) => [l.from, l.to]));
-        return [
-          ...lines.map((l) => `${find[l.from]} -> ${find[l.to]}${l.label ? ` (${l.label})` : ""}`),
-          ...boxes.filter((b) => !joined.has(b.id)).map((b) => `${b.name} (not connected to anything)`),
-        ].join("\n");
-      },
+      describe: () => SD.drawing({ boxes, lines }),
       has: (from, to) => {
         const find = Object.fromEntries(boxes.map((b) => [b.id, b.name.toLowerCase()]));
         return lines.some((l) => find[l.from] === from.toLowerCase() && find[l.to] === to.toLowerCase());

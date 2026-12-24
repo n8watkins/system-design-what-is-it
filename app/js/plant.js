@@ -102,18 +102,18 @@
       if (first) {
         const p = model.parts[first];
         raise.textContent = p.fix;
-        rig.say(`**${p.name} gives out first, at ${SD.times(limit(first))} the traffic.** ${p.broke}`);
+        rig.say(`**${p.name} gave out first, at ${SD.times(limit(first))} the traffic.** ${p.broke}`);
       } else {
         const next = parts.map(([id]) => id).filter((id) => !raised.has(id)).sort((a, b) => limit(a) - limit(b))[0];
         const [top, u] = worst()[0];
         rig.say(
           raised.size
             ? next && limit(next) <= 1000
-              ? `Holding. Next to give out: ${model.parts[next].name.toLowerCase()}, at ${SD.times(limit(next))}.`
+              ? `Holding. Next to give out: ${model.parts[next].name}, at ${SD.times(limit(next))}.`
               : "Holding. Nothing left on this board gives out before 1,000 times the traffic."
             : x === 1
               ? model.calm
-              : `Holding. ${model.parts[top].name} is the busiest part, ${SD.num(u * 100)}% used.`,
+              : `Holding. The busiest part is ${model.parts[top].name}, ${SD.num(u * 100)}% used.`,
         );
       }
     }

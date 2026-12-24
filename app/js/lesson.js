@@ -190,7 +190,7 @@
       if (saved.say) queueMicrotask(() => done({ say: saved.say }, true));
       return [
         h("p", null, "Explaining it is the job. Speak or type, and expect one push back."),
-        SD.sayIt({ id: lesson.id, context: lesson.why.lead, ...lesson.say }, { saved: saved.say, onfinish: (r) => done({ say: r }) }),
+        SD.sayIt({ id: lesson.id, context: lesson.why.lead, ...lesson.say }, { saved: saved.say, half: saved.half, onhalf: (half) => SD.store.set("lesson-" + lesson.id, { half }), onfinish: (r) => done({ say: r }) }),
       ];
     },
   };
@@ -295,7 +295,7 @@
       );
     }
     function again() {
-      SD.store.set(key, { step: 1, done: null, guess: null, goals: null, code: null, load: null, recall: null, cards: null, exercise: null, say: null });
+      SD.store.set(key, { step: 1, done: null, guess: null, goals: null, code: null, load: null, recall: null, cards: null, exercise: null, say: null, half: null });
       SD.show();
     }
 

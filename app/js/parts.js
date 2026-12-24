@@ -191,51 +191,86 @@
   /* ---------- writing and speaking ---------- */
 
   let ear; // the dictation capability, once known
+  let release = null; // lets go of the box that's listening
   const ears = new Set();
   SD.use("dictation").then((d) => {
     ear = d;
     if (d) for (const fn of ears) fn();
   });
+  const QUIET = ["stopped", "viewer_stopped", "hidden", "dismissed"];
+  const DEAF = {
+    not_granted: "The microphone isn't allowed here. Type your answer instead.",
+    unavailable: "Speaking isn't available here. Type your answer instead.",
+    rate_limited: "The microphone is in use somewhere else. Try again in a moment, or type.",
+  };
 
-  /** A box to answer in, with a microphone where the browser has one. */
+  /** A box to answer in, with a microphone where the browser has one.
+      read() stops the microphone, waits for the last words, and gives the whole answer. */
   SD.answerBox = ({ id, label, rows = 5, placeholder } = {}) => {
     const field = SD.draft(h("textarea", { id, rows, placeholder }));
     const mic = h("button", { type: "button", hidden: true }, "Speak");
     const live = h("p.quiet.small", { hidden: true });
     let on = false;
-    let offs = [];
+    let guess = ""; // words that are still being heard
     const show = () => (mic.hidden = !ear);
+    const tell = (text) => ((live.textContent = text), (live.hidden = !text));
+    function add(text) {
+      guess = "";
+      tell("");
+      const gap = /\S$/.test(field.value) && /^\S/.test(text) ? " " : "";
+      field.value = field.value.trim() ? field.value + gap + text : text.trimStart();
+      field.dispatchEvent(new Event("input"));
+    }
     show();
     ears.add(show);
     SD.onleave(() => {
       ears.delete(show);
-      if (on) ear?.stop();
-      offs.forEach((f) => f());
+      if (on) ear?.stop().catch(() => {});
+      release?.();
     });
     mic.addEventListener("click", () => {
-      if (on) return ear.stop();
-      const start = ear.start();
-      offs.forEach((f) => f());
-      offs = [
-        ear.onPartial(({ text }) => {
-          live.hidden = !text;
-          live.textContent = text;
-        }),
-        ear.onFinal(({ text }) => {
-          field.value = (field.value + text).trimStart();
-          field.dispatchEvent(new Event("input"));
-          live.hidden = true;
-        }),
-        ear.onState(({ state }) => {
+      if (on) return void ear?.stop().catch(() => {});
+      const start = ear.start(); // first, because it has to come straight from the press
+      release?.(); // only one box listens at a time
+      tell("");
+      const ended = (why) => {
+        if (why === "not_granted" || why === "unavailable") (ear = null), show();
+        if (why && !QUIET.includes(why)) tell(DEAF[why] || "The microphone stopped. Press Speak to go on, or type.");
+      };
+      const offs = [
+        ear.onPartial(({ text }) => tell((guess = text))),
+        ear.onFinal(({ text }) => text && add(text)),
+        ear.onState(({ state, reason }) => {
           on = state !== "idle";
           mic.textContent = state === "listening" ? "Stop" : state === "starting" ? "Starting…" : state === "finishing" ? "Finishing…" : "Speak";
+          if (on) return;
+          if (guess) add(guess); // it ended in the middle of a phrase
+          ended(reason);
         }),
       ];
-      start.catch((e) => {
-        if (e?.code === "not_granted" || e?.code === "unavailable") mic.hidden = true;
-      });
+      release = () => {
+        release = null;
+        for (const off of offs) off();
+        on = false;
+        mic.textContent = "Speak";
+        if (guess) add(guess);
+      };
+      start.catch((e) => ended(e?.code || "upstream_error"));
     });
-    return { el: h("div.stack-gap", null, h("label.field", { for: id }, label || "Your answer", field), live), field, mic };
+    return {
+      el: h("div.stack-gap", null, h("label.field", { for: id }, label || "Your answer", field), live),
+      field,
+      mic,
+      async read() {
+        if (on) await ear?.stop().catch(() => {});
+        if (guess) add(guess);
+        return field.value.trim();
+      },
+      clear() {
+        field.value = "";
+        SD.undraft(field);
+      },
+    };
   };
 
   /** Marks your own answer against the points it should have made. onchange(list of true/false) */
