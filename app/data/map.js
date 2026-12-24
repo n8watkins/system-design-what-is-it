@@ -24,6 +24,7 @@ SD.map = {
       means: "Working out roughly how much, before you build or before you run out.",
       lesson: "estimates",
       entries: [
+        { at: "portfolio-rank:docs/COSTS.md:82-89", how: "well", note: "It adds up the rows each page reads, at three sizes of audience. That found two pages that would have used up the free plan, back when the site had ten visitors a day." },
         { at: "n8builds-admin:lib/cloudflare-usage.ts:79-102", how: "partly", note: "It draws a line from the use so far to the end of the month, and turns amber at 70%. The math is right. But the warning is only a color on a page, so it works only if someone looks." },
         { at: "mailroom:src/apps.ts:113-121", how: "partly", note: "A test adds up every app's share and fails if they come to more than the whole. But the shares go by calendar month and the whole goes by a rolling 32 days, so an app can spend two shares inside one window." },
       ],
@@ -37,6 +38,9 @@ SD.map = {
         { at: "n8builds-admin:lib/overview.ts:214-222", how: "partly", note: "Each number is kept for 5 minutes. After that the old one is shown at once, and a new one is fetched behind it. Nothing on the page says how old a number is, and there's no limit to how old it can be." },
         { at: "open-ping:src/worker/routes/public.ts:561-602", how: "partly", note: "The finished page is kept for 20 seconds, under a key made from its own settings, so a change shows at once. When the copy runs out, everyone who arrives before the new one is ready builds it too." },
         { at: "n8builds-admin:lib/cloudflare-usage.ts:338-355", how: "partly", note: "The month is part of the key, so last month's numbers can't show up as this month's. Errors aren't kept here, which is right. Three other tiles do keep them, and go on showing them." },
+        { at: "portfolio-rank:worker/edge-cache.ts:273-288", how: "well", note: "Each stored page carries a stamp of the build that made it, and a page from another build is thrown away. The reason was a real deploy: an old page that pointed at missing styles was kept for a day." },
+        { at: "portfolio-rank:pipeline/not-working.mjs:554-610", how: "well", note: "A page is kept twice, by the app and near the visitor. Clear only one, and the other brings the old page back. So a mark stays in the database until both are right." },
+        { at: "portfolio-rank:lib/cache-lease.mjs:10-22", how: "partly", note: "When a stored result gets old, one worker takes a lease and refreshes it, and the others use the old one. But giving the lease back doesn't check who holds it, so a slow worker can take away the next one's." },
       ],
     },
     {
@@ -60,6 +64,7 @@ SD.map = {
         { at: "comms-hub:worker/src/limits.ts:277-304", how: "well", note: "One statement lets a call through only if there's room under three limits: calls at once, money today and money this month. A call that hasn't ended yet counts as the longest it could be." },
         { at: "open-ping:src/worker/lib/public-limit.ts:43-89", how: "well", note: "The count is kept outside the database, so nobody can use up the day's writes. Each caller's own limit is tested before the shared one." },
         { at: "mailroom:src/send.ts:119-141", how: "partly", note: "Room is kept for sign-in links when the shared allowance runs low, so digests stop first. That works between apps. Inside one app, a digest day can still use up its own sign-ins." },
+        { at: "portfolio-rank:pipeline/budget.mjs:251-263", how: "well", note: "The night job asks before every batch how much of the day's AI requests it may use. Some are always left for people, and more when people have been busy in the last hour." },
       ],
     },
     {
@@ -72,6 +77,7 @@ SD.map = {
         { at: "mailroom:src/send.ts:176-207", how: "partly", note: "Two copies at the same moment are handled, because a unique index lets only one win. But if the provider takes an email and its answer gets lost, the next try sends it again." },
         { at: "mailroom:src/events.ts:106-115", how: "partly", note: "It calls the app, then notes that it did. A crash between the two calls the app again. That's the better order of the two, but the README promises \"once\"." },
         { at: "n8builds-admin:lib/store.ts:59-69", how: "partly", note: "There's one row for each day, so running the job twice is safe. But the last run wins even when it managed to read less." },
+        { at: "portfolio-rank:lib/email/gate.mjs:230-270", how: "well", note: "It decides which mistake is worse. A sign-in link is written down and then sent, so it can't go twice. A warning to the owner is sent and then written down, so it can't go missing." },
       ],
     },
     {
@@ -81,6 +87,7 @@ SD.map = {
       entries: [
         { at: "open-ping:src/worker/db/outbox.ts:190-215", how: "partly", note: "A failed alert waits longer each time, up to an hour, for a day. While it's being sent the row is held for 16 minutes, so another run can't send it too. An alert that's given up on can be counted, but not sent again." },
         { at: "mailroom:src/index.ts:216-226", how: "partly", note: "The wait doubles from 2 minutes up to an hour. There's no random part, so events that failed together come back together." },
+        { at: "portfolio-rank:pipeline/night.mjs:843-854", how: "well", note: "After five failures in a row, that part of the job stops for the night. The usual name for that is a circuit breaker. A site that fails three nights running is set aside." },
       ],
     },
     {
@@ -114,6 +121,8 @@ SD.map = {
         { at: "comms-hub:failover/src/monitor.ts:110-152", how: "partly", note: "One failure only raises a counter, and two in a row send one email. A service that fails every other check never gets to two." },
         { at: "mailroom:src/alerts.ts:119-132", how: "partly", note: "At 70, 85, 95 and 100% it sends one email each, because the marker row can be written only once. An app that fills its own cap tells nobody." },
         { at: "open-ping:src/shared/scheduler-health.ts:7-21", how: "partly", note: "After 40 minutes without a good run, every page says that monitoring is delayed. But nobody gets a message, because the alerts are sent by the same runs that stopped." },
+        { at: "portfolio-rank:pipeline/not-working.mjs:81-138", how: "well", note: "A site that fails is checked again an hour later and once more the next day before it's hidden. When too many fail at once, nothing is hidden, because then the checker is probably what's broken." },
+        { at: "portfolio-rank:pipeline/night-watch.mjs:57-101", how: "partly", note: "A job that never started can't say so. So every hour, another one looks for last night's row. But both run on the same Worker's timers, and if those stop, both go quiet." },
       ],
     },
     {
@@ -125,6 +134,17 @@ SD.map = {
         { at: "mailroom:migrations/0001_init.sql:16-18", how: "partly", note: "Each index answers one question the send path asks, and one of them is also the rule that stops duplicates. The dashboard's lists across all apps have none, so they read the whole table." },
         { at: "n8builds-admin:lib/waitlist.ts:52-92", how: "partly", note: "It needs two numbers, and loads every person to count them. That's fine for a small list. The database could count them itself." },
         { at: "n8builds-admin:lib/github.ts:106-119", how: "skips", note: "It asks for the 30 newest runs and looks for each workflow's latest in there. A workflow that isn't among those 30 disappears, so a failing one can turn into \"All passing\"." },
+        { at: "portfolio-rank:components/PortfolioGrid.tsx:87-108", how: "partly", note: "The browse page gets the whole list and searches it in the browser. That's fine for 3,381 sites, at about 280 KB before compression. The goal is 50,000, and then it's about 4 MB for every visitor." },
+      ],
+    },
+    {
+      name: "Ranking",
+      means: "Putting things in order, even when some have hardly been judged.",
+      lesson: "ranking",
+      entries: [
+        { at: "portfolio-rank:lib/tiers.mjs:211-226", how: "well", note: "A site is placed by its rating minus twice how unsure that rating is, and votes move it only once it has five. Without the five, 734 of 5,328 single wins put a site in the top 10." },
+        { at: "portfolio-rank:lib/play/draw.mjs:14-29", how: "well", note: "Most of the sites people are shown still need votes, so each vote goes where it teaches the most." },
+        { at: "portfolio-rank:lib/tiers-db.mjs:351-364", how: "well", note: "A small table counts how many sites sit at each step of rating. To find place 500, it adds up those counts and reads one row. Nothing sorts the whole list." },
       ],
     },
     {
@@ -132,6 +152,8 @@ SD.map = {
       means: "Two things at the same moment, and the gap between looking and acting.",
       lesson: "races",
       entries: [
+        { at: "portfolio-rank:app/api/rank/route.ts:220-325", how: "well", note: "The checks, the vote and both new ratings are one write transaction. A second vote at the same moment waits, so neither can undo the other. The price is that votes go one at a time." },
+        { at: "portfolio-rank:pipeline/night.mjs:308-320", how: "well", note: "Each night has one row, and its date must be unique, so only one run can claim it. The row keeps that run's id, so the same run is let back in after a crash." },
         { at: "open-ping:src/worker/lib/lease.ts:11-27", how: "partly", note: "One statement takes the lease only if it's free or has run out, so two runs can't both win. Nothing checks it again before the last write, so a very slow run can write after its time is up." },
         { at: "open-ping:src/worker/checks/state.ts:738-743", how: "partly", note: "A write goes through only if the state is still what the run read. The write that marks a heartbeat as missed doesn't have that check, so a beat that arrives in between is overwritten." },
         { at: "comms-hub:worker/src/google/bookings.ts:77-92", how: "partly", note: "It asks whether a time is free, then saves the hold. Two callers at the same moment can be promised the same time. The same file gets it right when a meeting is moved." },
@@ -166,11 +188,29 @@ SD.map = {
       ],
     },
     {
+      name: "Syncing",
+      means: "Bringing together two copies that both changed while apart.",
+      lesson: "sync",
+      entries: [
+        { at: "portfolio-rank:.github/scripts/data-branch.mjs:46-58", how: "partly", note: "Two nightly jobs change the same list. This compares both versions with the one before, so a change on either side is kept. When both changed the same field, one is dropped, and nobody is told." },
+        { at: "portfolio-rank:.github/scripts/data-branch.mjs:65-83", how: "well", note: "A site that's missing from one list was either just removed or just added to the other. The version before tells which, so a removed site stays removed." },
+        { at: "portfolio-rank:.github/scripts/data-branch.mjs:144-155", how: "well", note: "The push names the commit it read, and it's refused if somebody pushed in between. So it can't write over a newer version." },
+      ],
+    },
+    {
       name: "Keeping less",
       means: "Deleting or adding up old rows, so a table stops growing.",
       entries: [
         { at: "open-ping:src/worker/history/rollups.ts:205-212", how: "well", note: "Single checks last a day, hourly totals 64 days and daily totals 400. Totals are worked out again and replaced, not added to, so running twice does no harm." },
         { at: "mailroom:src/index.ts:198-207", how: "partly", note: "A daily job deletes by age, so the next run makes up for a missed one. If it fails, nobody is told." },
+      ],
+    },
+    {
+      name: "Backups",
+      means: "A copy from one moment, that you know how to bring back.",
+      entries: [
+        { at: "comms-hub:worker/src/backup.ts:126-134", how: "well", note: "Every table is read in one transaction, so the whole copy is from one moment. A test loads it into an empty database and compares every row." },
+        { at: "portfolio-rank:scripts/lib/snapshot.mjs:76-85", how: "partly", note: "This backup has really been restored: it took 21 seconds, and every table matched. But the tables are read one after another, so a vote that lands in between can be in one and not in the other." },
       ],
     },
     {
@@ -200,6 +240,7 @@ SD.map = {
     { at: "mailroom:src/admin.ts:117-123", title: "An old suppression can't be found", note: "The list stops at the newest 200, with no search and no next page. If someone further back says their sign-in links never come, only SQL can help them." },
     { at: "mailroom:src/events.ts:100-115", title: "A retry can undo your removal", note: "While an app's hook keeps failing, each retry puts the address back on the suppression list, even after you took it off." },
     { at: "mailroom:src/alerts.ts:154-162", title: "An alert that fails ten times is never sent", note: "The 11th try is refused by the alerts' own limit, and the marker that says \"already sent\" stays for 32 days." },
+    { at: "mailroom:src/admin.ts:88-95", title: "The newest 100 emails read the whole table", note: "No index starts with the time. The ids count up, so sorting by id gives the same list and reads only the rows it shows." },
     { at: "mailroom:src/caps.ts:23-45", title: "One app can spend two months in one window", note: "Its own cap starts again on the 1st, and the shared cap counts the last 32 days. 450 at the end of November and 450 at the start of December both count, and other apps get refused." },
 
     { at: "open-ping:src/worker/checks/state.ts:351-380", title: "A second outage can pass in silence", note: "A site goes down, comes back, and goes down again within the hour. No alert is queued, and the incident is marked as announced. The next message is the recovery, however long that takes." },
@@ -230,5 +271,15 @@ SD.map = {
     { at: "n8builds-admin:lib/sentry.ts:64-68", title: "Counts stop at the first page", note: "80 new errors show as 25, and nothing says there are more." },
     { at: "n8builds-admin:app/(dashboard)/waitlist/page.tsx:48-59", title: "Delete acts at once", note: "One wrong tap on a phone removes a person, with no question and no undo." },
     { at: "n8builds-admin:.github/workflows/deploy.yml:11-16", title: "A deploy doesn't wait for the tests", note: "Both start on the same push. Two changes that pass alone and break together go live." },
+
+    { at: "portfolio-rank:lib/tiers-store.mjs:652-675", title: "A rebuild can undo votes that arrive while it runs", note: "It replays every vote, then writes the ratings. A vote that lands in between moves two ratings, and the rebuild puts the older numbers back." },
+    { at: "portfolio-rank:lib/tiers-db.mjs:459-510", title: "A vote during the daily run is marked as handled", note: "The run reads the marked sites, works, then clears every mark, also those that were set meanwhile. That site's stored letter stays old until its next vote." },
+    { at: "portfolio-rank:app/api/rank/route.ts:327-341", title: "A saved vote can be shown as failed", note: "The vote is saved, and then a count is read. If that read fails, the page says the vote didn't go through. Trying again is refused, because that pair is used up." },
+    { at: "portfolio-rank:pipeline/night-watch.mjs:57-101", title: "If the timers stop, nobody is told", note: "The watch runs in the same Worker, on the same kind of timer, as the job it watches. Something outside should expect to hear from it." },
+    { at: "portfolio-rank:scripts/lib/snapshot.mjs:76-85", title: "The backup isn't from one moment", note: "The tables are read one after another. After a restore, a rating can count a vote that isn't in the votes table." },
+    { at: "portfolio-rank:lib/cache-lease.mjs:19-22", title: "A lease can be given back by the wrong worker", note: "It's deleted without checking who holds it. Today one daily job measures each site, so it does no harm yet." },
+    { at: "portfolio-rank:lib/admin/limits.mjs:56-56", title: "The limits page and the email limit disagree", note: "The page shows a smaller cap than the code uses. On a busy day it says the cap is passed while email still goes out." },
+    { at: "portfolio-rank:lib/tiers-db.mjs:67-71", title: "One index does another one's work", note: "Both start with member and then rating, so the longer one can answer everything the shorter one can. Every vote pays to keep them both." },
+    { at: "portfolio-rank:lib/tiers-db.mjs:218-221", title: "Undo notes are never deleted", note: "Every vote writes one, and undo works for only ten minutes. The nightly clean-up doesn't know about this table." },
   ],
 };

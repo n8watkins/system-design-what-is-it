@@ -82,4 +82,24 @@ SD.stories = {
       "What I'd fix first is a failed read that looks like good news. If GitHub doesn't answer, the security tile counts no open alerts and turns green. It should say that it doesn't know. A dashboard that's wrong when things break is worse than none.",
     ],
   },
+  "portfolio-rank": {
+    name: "PortfolioRank",
+    about: "A ranked list of about 2,000 developer portfolios. Code checks set the order, and people's votes refine it.",
+    lessons: ["ranking", "races", "caching"],
+    question: "Tell me about a decision you made with data.",
+    push: "Why not sort by the share of votes each site won?",
+    points: [
+      "What it does, in one sentence: it ranks about 2,000 developer portfolios with code checks, and people's votes refine the order.",
+      "The hard part: a site with few votes, because one lucky win can carry it a long way.",
+      "A decision with its number, such as five votes before they move a site's place, after 734 of 5,328 single wins put a site in the top 10.",
+      "The price: the first four votes change nothing that people can see, so a good new site has to wait.",
+      "What breaks first as it grows, with a number, or what you'd change.",
+    ],
+    model: [
+      "PortfolioRank ranks about 2,000 developer portfolios. Code checks every page first, for things like speed, accessibility and working links, and that gives each site a starting place. Then people compare two sites at a time, and their votes move the order.",
+      "The hard part is a site with few votes. Every rating has two numbers: how good the site seems, and how unsure we are. I sort by the first minus twice the second, so a site can't win on luck alone. That wasn't enough. I tried 5,328 single wins on the real list, and 734 of them put a site from outside the top 10 into it. So now votes don't move a site's place until it has five.",
+      "The price is patience. The first four votes are counted, but nobody sees a change, and the place is marked as provisional.",
+      "What breaks first is the database's free plan. It includes 10 million written rows a month, and a vote writes at least 14, so that's 700,000 votes at best. A sudden rush would hit something else. Each vote is one transaction with about a dozen trips, and they go one at a time. If a trip takes 5 milliseconds, that's about 16 votes a second, so I'd send the whole vote in one trip. For now it's votes that are scarce, so people are mostly shown the sites that have the fewest.",
+    ],
+  },
 };

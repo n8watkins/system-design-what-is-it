@@ -57,6 +57,10 @@ function look() {
     return c.startsWith("color(") ? [...n.slice(0, 3).map((v) => v * 255), ...n.slice(3)] : n;
   };
   const lum = ([r, g, b]) => [r, g, b].map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+  for (const group of document.querySelectorAll(".segment > div")) {
+    const rows = new Set([...group.children].map((b) => Math.round(b.getBoundingClientRect().top))).size;
+    if (seen(group) && rows > 1 && rows < group.children.length) wrong.push(`the choices for "${group.parentElement.getAttribute("aria-label")}" wrap onto ${rows} rows`);
+  }
   const behind = (el) => {
     for (let x = el; x; x = x.parentElement) {
       if (x.tagName === "TABLE" && el.closest("caption")) continue; // a caption sits outside its table's color
