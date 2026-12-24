@@ -11,14 +11,14 @@ SD.stories = {
       "What it does and for whom, in one sentence: one service that your apps call to send email.",
       "The hard part: the apps share one sending account, so one bad app can use up everyone's limit or spoil its reputation.",
       "A decision with its number, such as five counters checked before every send, or 300 of every 2,500 emails kept for sign-in links.",
-      "The price: each send waits for several trips to the database, and when this one service is down, no app can send.",
+      "The price: each send waits for several trips to the database, and when this one service is down, none of the apps that use it can send.",
       "What breaks first as it grows, with a number, or what you'd change.",
     ],
     model: [
       "mailroom is a service that my apps call when they need to send an email, such as a sign-in link or an alert. Eleven of them are set up on it. They share one sending account, so they share its limits and its reputation. One app with a bug could use up everyone's email, or get the whole account blocked. That was the hard part.",
-      "So before each email, mailroom takes one from five counters: this address today, this app today, this app this month, all apps today, and all apps in the last 32 days. Each one is a single atomic statement in the database, so two requests can't both take the last place. The total is 2,500 in 32 days, and 300 of those are kept for sign-in links, because someone locked out is worse than a digest that arrives late.",
-      "The price is time and dependence. Every send waits for several trips to the database, and if mailroom is down, no app can send. There's also a gap I accepted: if the provider takes an email and its answer gets lost, the retry sends it again.",
-      "What breaks first is the monthly cap, not the code. At 40 emails a day, ordinary mail runs out at 1.7 times the traffic. The first thing I'd change is the dead-letter queue. Delivery reports that fail nine times end up there, and nothing reads it.",
+      "So before each email, mailroom takes one from five counters: this address today, this app today, this app this month, all apps today, and all apps in the last 32 days. Each one is a single atomic statement in the database, so two requests can't both take the last place. The total is 2,500 in 32 days, and 300 of those are kept for sign-in links, because someone locked out is worse than a digest that arrives late. The plan includes 3,000 a month, and I left the other 500 for projects that still send on their own.",
+      "The price is time and dependence. Every send waits for several trips to the database, and if mailroom is down, every app that uses it is stuck. There's also a gap I accepted: if the provider takes an email and its answer gets lost, the retry sends it again.",
+      "What breaks first is a cap, not the code. Say I send 40 emails a day, and my busiest app sends a quarter of them. That app runs out of its own month at 1.5 times the traffic, and the cap for all apps follows at 1.7. The first thing I'd change is the dead-letter queue. Delivery reports that fail nine times end up there, and nothing reads it.",
     ],
   },
   "open-ping": {
@@ -50,16 +50,16 @@ SD.stories = {
     points: [
       "What it does, in one sentence: it screens calls to a business number, then hands them to an AI receptionist or takes a voicemail.",
       "The hard part: a failed call can't be tried again later, because a person is on the line.",
-      "A decision with its number, such as a second, tiny Worker that shares no code, takes over when the main one fails, and checks it every 5 minutes.",
+      "A decision with its number, such as a second, tiny Worker that takes over when the main one fails, and checks it every 5 minutes.",
       "The price: the backup does much less, and there are two things to deploy and keep in step.",
       "What breaks first as it grows, with a number, or what you'd change.",
     ],
     model: [
       "Comms Hub is a phone system for a business number. It screens each call, then hands it to an AI receptionist or takes a voicemail, and emails a summary.",
-      "The hard part is that a failed call can't be tried again later. There's a person on the line. So there are two Workers. The main one does everything and needs its database. The second is very small, has no database, and shares no code with the first. A second copy of the same Worker would break from the same bad change. When the main one doesn't answer, the phone company sends the call to the small one, which hands it to the receptionist, or apologizes and hangs up.",
-      "The small one also checks the main one every 5 minutes, and sends an email after two failures in a row, so one blip doesn't wake anyone.",
+      "The hard part is that a failed call can't be tried again later. There's a person on the line. So there are two Workers. The main one does everything and needs its database. The second is very small, has no database, and imports nothing from the first. A second copy of the same Worker would break from the same bad change. When the main one returns an error, the phone company is set to send the call to the small one, which hands it to the receptionist, or apologizes and hangs up.",
+      "The small one also checks the main one every 5 minutes, and sends an email after two failures in a row, so one blip doesn't wake anyone. So far I've tested the takeover against a fake phone service. Before I rely on it, I'd break the main one on purpose and make a real call.",
       "The price is that the backup does much less. It can't take a voicemail, for example. And there are two things to deploy and keep in step.",
-      "What I'd fix first is that two-in-a-row rule. If the main one fails every other check, the count goes back to zero each time, and no email is ever sent. I'd count the failures in the last hour instead.",
+      "In the code, I'd fix that two-in-a-row rule first. If the main one fails every other check, the count goes back to zero each time, and no email is ever sent. I'd count the failures in the last hour instead.",
     ],
   },
   "n8builds-admin": {
@@ -77,7 +77,7 @@ SD.stories = {
     ],
     model: [
       "It's a private dashboard for everything I run. One page gathers numbers from GitHub, Google Analytics, Sentry, Cloudflare and my own apps, and puts what needs attention at the top.",
-      "The hard part is that it depends on about 17 sources, and any of them can be slow or down. Asked one after another, one bad source would hold up all the rest. So they all start at the same time, and each gets 6 seconds. After that its tile says it's slow, and the rest of the page is there. Most answers are also kept for 5 minutes. Once they're older than that, I still show the old one straight away and fetch a new one behind it.",
+      "The hard part is that it depends on about 17 sources, and any of them can be slow or down. Asked one after another, one bad source would hold up all the rest. So they all start at the same time, and each gets 6 seconds. The tiles appear together, so one slow source can hold the page up that long, but no longer. Then its own tile says it's slow. Most answers are also kept for 5 minutes. Once they're older than that, I still show the old one straight away and fetch a new one behind it.",
       "The price is that a number can be old, and the tile doesn't say how old. If I open the page once a day, I may be looking at yesterday.",
       "What I'd fix first is a failed read that looks like good news. If GitHub doesn't answer, the security tile counts no open alerts and turns green. It should say that it doesn't know. A dashboard that's wrong when things break is worse than none.",
     ],
@@ -96,10 +96,10 @@ SD.stories = {
       "What breaks first as it grows, with a number, or what you'd change.",
     ],
     model: [
-      "PortfolioRank ranks about 2,000 developer portfolios. Code checks every page first, for things like speed, accessibility and working links, and that gives each site a starting place. Then people compare two sites at a time, and their votes move the order.",
+      "PortfolioRank ranks about 2,000 developer portfolios. Code checks every page first, for things like speed, accessibility and working links, and that gives each site a starting place. Then people compare two sites at a time, and their votes can move the order.",
       "The hard part is a site with few votes. Every rating has two numbers: how good the site seems, and how unsure we are. I sort by the first minus twice the second, so a site can't win on luck alone. That wasn't enough. I tried 5,328 single wins on the real list, and 734 of them put a site from outside the top 10 into it. So now votes don't move a site's place until it has five.",
       "The price is patience. The first four votes are counted, but nobody sees a change, and the place is marked as provisional.",
-      "What breaks first is the database's free plan. It includes 10 million written rows a month, and a vote writes at least 14, so that's 700,000 votes at best. A sudden rush would hit something else. Each vote is one transaction with about a dozen trips, and they go one at a time. If a trip takes 5 milliseconds, that's about 16 votes a second, so I'd send the whole vote in one trip. For now it's votes that are scarce, so people are mostly shown the sites that have the fewest.",
+      "What breaks first is the database's free plan. It includes 10 million written rows a month, and a vote writes 10 to 14, so that's at least 700,000 votes. A sudden rush would hit something else. Each vote is one transaction with about a dozen trips, and I expect them to go one at a time, as they do in SQLite. If a trip takes 5 milliseconds, that's about 16 votes a second. I'd read everything in one trip, and write in a second one that only goes through if neither rating has changed. For now it's votes that are scarce. People had cast ten at my last count, so visitors are mostly shown the sites that have the fewest.",
     ],
   },
 };

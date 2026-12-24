@@ -61,12 +61,15 @@
       set(stops[Math.round(((deg + 130) / 260) * (stops.length - 1))]);
     }
     svg.addEventListener("pointerdown", (e) => {
+      svg.classList.add("byhand"); // no focus ring for someone using a mouse or a finger
       if (e.target.classList.contains("num")) return;
       svg.setPointerCapture(e.pointerId);
       aim(e);
     });
     svg.addEventListener("pointermove", (e) => svg.hasPointerCapture(e.pointerId) && aim(e));
+    svg.addEventListener("blur", () => svg.classList.remove("byhand"));
     svg.addEventListener("keydown", (e) => {
+      svg.classList.remove("byhand");
       const i = stops.indexOf(api.value);
       const to = { ArrowRight: i + 1, ArrowUp: i + 1, ArrowLeft: i - 1, ArrowDown: i - 1, Home: 0, End: stops.length - 1 }[e.key];
       if (to === undefined) return;

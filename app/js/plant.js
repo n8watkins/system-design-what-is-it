@@ -71,10 +71,11 @@
       const chance = step.chance === undefined ? 1 : step.chance;
       if (random() > chance) return;
       const to = rig.board.links[step.link].to;
-      const u = model.parts[to] ? use(to) : 0;
       rig.board.send(step.link, {
         tone: step.tone || "",
         then: () => {
+          // Asked when the dot lands, because the part may have been fixed while it was on its way.
+          const u = model.parts[to] ? use(to) : 0;
           if (u > 1 && random() > 1 / u) {
             rig.board.set(to, { state: "full" });
             return;

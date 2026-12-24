@@ -95,7 +95,7 @@ SD.map = {
       means: "Deciding how long to wait for something slow, and what to show without it.",
       lesson: "timeouts",
       entries: [
-        { at: "n8builds-admin:lib/overview.ts:224-233", how: "partly", note: "All 17 sources start at once, and each gets 6 seconds. A slow one costs its own tile, not the page. But the frame around the page waits for a GitHub read with no limit." },
+        { at: "n8builds-admin:lib/overview.ts:224-233", how: "partly", note: "All 17 sources start at once, and each gets 6 seconds. The tiles appear together, so a slow one holds them all up, but never for longer than that. The frame around the page waits for a GitHub read with no limit." },
         { at: "n8builds-admin:lib/cloudflare-usage.ts:293-307", how: "partly", note: "This call is cancelled after 10 seconds, so the work really stops. Most of the other calls have no limit of their own." },
         { at: "n8builds-admin:lib/overview.ts:166-174", how: "skips", note: "A repo that couldn't be read is counted as having no alerts, so \"nothing wrong\" and \"couldn't look\" give the same green tile. The same file gets it right for build minutes." },
         { at: "mailroom:src/events.ts:106-115", how: "skips", note: "It waits for the app's hook with no time limit, and handles one event after another. One slow app holds up everyone's delivery reports." },
@@ -121,7 +121,7 @@ SD.map = {
         { at: "open-ping:src/worker/checks/state.ts:351-380", how: "partly", note: "Grouping and a cap stop a flood of alerts. But a second outage within an hour of the first alert is never announced, even if it lasts all night." },
         { at: "open-ping:src/worker/history/metrics.ts:51-60", how: "partly", note: "Uptime here is the share of checks that passed, not the share of time. With a check every 12 minutes, a short outage is either missed or counted as a whole check." },
         { at: "comms-hub:failover/src/monitor.ts:110-152", how: "partly", note: "One failure only raises a counter, and two in a row send one email. A service that fails every other check never gets to two." },
-        { at: "mailroom:src/alerts.ts:119-132", how: "partly", note: "At 70, 85, 95 and 100% it sends one email each, because the marker row can be written only once. An app that fills its own cap tells nobody." },
+        { at: "mailroom:src/alerts.ts:119-132", how: "partly", note: "At 70, 85, 95 and 100% it sends one email each, because the marker row can be written only once. It watches only the caps that all the apps share." },
         { at: "open-ping:src/shared/scheduler-health.ts:7-21", how: "partly", note: "After 40 minutes without a good run, every page says that monitoring is delayed. But nobody gets a message, because the alerts are sent by the same runs that stopped." },
         { at: "portfolio-rank:pipeline/not-working.mjs:81-138", how: "well", note: "A site that fails is checked again an hour later and once more the next day before it's hidden. When too many fail at once, nothing is hidden, because then the checker is probably what's broken." },
         { at: "portfolio-rank:pipeline/night-watch.mjs:57-101", how: "partly", note: "A job that never started can't say so. So every hour, another one looks for last night's row. But both run on the same Worker's timers, and if those stop, both go quiet." },
@@ -185,7 +185,7 @@ SD.map = {
       means: "Ending up with the right answer whatever arrives first.",
       lesson: "consistency",
       entries: [
-        { at: "comms-hub:worker/src/calls.ts:67-119", how: "well", note: "Every event of a call writes to the same row, and each column has a rule: keep the first value, take the newest, or only move forward. The row comes out the same in any order." },
+        { at: "comms-hub:worker/src/calls.ts:67-119", how: "partly", note: "Every event of a call writes to the same row, and each column has a rule: keep the first value, take the newest, or only move forward. One column isn't safe yet: the call's length depends on whether the answer was saved before the hang-up." },
         { at: "mailroom:src/events.ts:87-98", how: "well", note: "Two events could have the same time, and a reader could miss one between pages. So each stored event gets a time at least one more than the last, in the same statement." },
       ],
     },
@@ -255,10 +255,10 @@ SD.map = {
     { name: "Searching a lot of text", note: "That takes an index made for words. comms-hub says why it does without one. The course has no lesson on this yet." },
   ],
   fixes: [
-    { at: "mailroom:src/send.ts:119-141", title: "A digest day can lock people out of the same app", note: "An app's own caps count every kind of email together, and they're checked before the room that's kept for sign-in links. NetTrailers may send 50 a month, so one digest to 50 people stops its sign-in links until the 1st." },
+    { at: "mailroom:src/send.ts:119-141", title: "A digest day can lock people out of the same app", note: "An app's own caps count every kind of email together, and they're checked before the room that's kept for sign-in links. So one big digest can use up an app's month, and its sign-in links stop with it." },
     { at: "mailroom:src/send.ts:217-239", title: "An email can go out twice", note: "The provider takes it, and the connection drops before it can say so. The row is marked as failed, so the next try sends it again." },
     { at: "mailroom:deployments/n8builds/wrangler.jsonc:47-55", title: "Nothing reads the dead-letter queue", note: "An event that fails nine times lands there, and is deleted after four days." },
-    { at: "mailroom:src/send.ts:210-215", title: "Nobody is told when one app fills its own cap", note: "The alert looks only at the two caps that all apps share. An app can refuse every sign-in link for a week and stay quiet about it." },
+    { at: "mailroom:src/send.ts:210-215", title: "Nobody is told when one app fills its own cap", note: "The alert looks only at the two caps that all apps share." },
     { at: "mailroom:src/index.ts:216-226", title: "One slow hook holds up everyone's delivery reports", note: "Events are handled one after another, and the wait for an app's hook has no limit." },
     { at: "mailroom:src/admin.ts:117-123", title: "An old suppression can't be found", note: "The list stops at the newest 200, with no search and no next page. If someone further back says their sign-in links never come, only SQL can help them." },
     { at: "mailroom:src/events.ts:58-61", title: "An event it can't read is thrown away", note: "It's written to the log and counted as done. If the provider changes the format, bounces stop reaching the do-not-send list, and nothing fails." },
@@ -266,7 +266,7 @@ SD.map = {
     { at: "mailroom:src/alerts.ts:154-162", title: "An alert that fails ten times is never sent", note: "The 11th try is refused by the alerts' own limit, and the marker that says \"already sent\" stays for 32 days." },
     { at: "mailroom:src/admin.ts:88-95", title: "The newest 100 emails read the whole table", note: "No index starts with the time. The ids count up, so sorting by id gives the same list and reads only the rows it shows." },
     { at: "mailroom:src/caps.ts:23-45", title: "One app can spend two months in one window", note: "Its own cap starts again on the 1st, and the shared cap counts the last 32 days. 450 at the end of November and 450 at the start of December both count, and other apps get refused." },
-    { at: "mailroom:deployments/n8builds/apps.ts:80-88", title: "350 emails a month are set aside for nothing", note: "The newsletter moved to another service on 2026-11-12, and its share is still taken. NetTrailers was cut from 400 to 50 to make room for it." },
+    { at: "mailroom:deployments/n8builds/apps.ts:80-88", title: "350 emails a month are set aside for nothing", note: "The newsletter moved to another service on 2026-11-12, and its share is still taken. Another app's share was cut to make room for it." },
 
     { at: "open-ping:src/worker/checks/state.ts:351-380", title: "A second outage can pass in silence", note: "A site goes down, comes back, and goes down again within the hour. No alert is queued, and the incident is marked as announced. The next message is the recovery, however long that takes." },
     { at: "open-ping:src/worker/scheduler.ts:426-466", title: "Many timeouts at once delay the alerts", note: "On the free plan, 14 or more monitors that never answer push the run past minute 10, and no alert leaves after that. The clock is checked before the wait, and not again after it." },
@@ -289,6 +289,7 @@ SD.map = {
     { at: "comms-hub:worker/src/push/notify.ts:127-132", title: "The second try never comes", note: "When every notification fails, the claim is given back for a retry. But the event was already answered as handled, so there won't be one." },
     { at: "comms-hub:worker/src/google/contactactions.ts:154-183", title: "A contact can be \"being saved\" forever", note: "The claim has no time limit. If the Worker stops in the middle, every later press gets the same answer." },
     { at: "comms-hub:worker/src/retention.ts:447-499", title: "Deleting someone doesn't reach the backups", note: "Up to 14 nightly copies keep the number, the transcript and the summary, while the app says it's all gone." },
+    { at: "comms-hub:worker/src/events.ts:667-672", title: "A call's length depends on what arrives first", note: "A call starts at 10:00:00, is answered at 10:00:02 and ends at 10:01:00. If the hang-up comes in before the answer, the row says 60 seconds and not 58, and nothing corrects it." },
 
     { at: "n8builds-admin:lib/overview.ts:166-174", title: "\"Couldn't look\" shows as green", note: "When the GitHub token runs out, every read fails, every failure counts as zero, and the tile says there are no alerts. The tile for build runs does the same." },
     { at: "n8builds-admin:lib/github.ts:106-119", title: "A failing workflow can drop off the list", note: "Only the 30 newest runs are read. A nightly job that failed at 3:00 disappears after a busy day, and the tile says \"All passing\"." },

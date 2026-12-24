@@ -170,6 +170,7 @@ label.field { display: grid; gap: 6px; font-weight: 600; font-family: var(--disp
 .dial { display: grid; justify-items: center; gap: 4px; user-select: none; }
 .dial svg { width: 204px; height: 176px; touch-action: none; cursor: grab; overflow: visible; border-radius: 12px; }
 .dial svg:active { cursor: grabbing; }
+.dial svg.byhand { outline: none; }
 .dial .arc { fill: none; stroke: var(--ink); stroke-width: 2; }
 .dial .tick { stroke: var(--ink); stroke-width: 2.5; }
 .dial .num { font: 600 15px/1 var(--display); fill: var(--ink); text-anchor: middle; dominant-baseline: central; cursor: pointer; }
