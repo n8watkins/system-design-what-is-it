@@ -123,7 +123,7 @@ SD.map = {
         { at: "comms-hub:failover/src/monitor.ts:110-152", how: "partly", note: "One failure only raises a counter, and two in a row send one email. A service that fails every other check never gets to two." },
         { at: "mailroom:src/alerts.ts:119-132", how: "partly", note: "At 70, 85, 95 and 100% it sends one email each, because the marker row can be written only once. It watches only the caps that all the apps share." },
         { at: "open-ping:src/shared/scheduler-health.ts:7-21", how: "partly", note: "After 40 minutes without a good run, every page says that monitoring is delayed. But nobody gets a message, because the alerts are sent by the same runs that stopped." },
-        { at: "portfolio-rank:pipeline/not-working.mjs:81-138", how: "well", note: "A site that fails is checked again an hour later and once more the next day before it's hidden. When too many fail at once, nothing is hidden, because then the checker is probably what's broken." },
+        { at: "portfolio-rank:pipeline/not-working.mjs:81-138", how: "well", note: "A site that fails is checked again an hour later and once more the next day before it's hidden. When too many start failing at once, none of those are hidden, because then the checker is probably what's broken." },
         { at: "portfolio-rank:pipeline/night-watch.mjs:57-101", how: "partly", note: "A job that never started can't say so. So every hour, another one looks for last night's row. But both run on the same Worker's timers, and if those stop, both go quiet." },
       ],
     },
@@ -138,6 +138,7 @@ SD.map = {
         { at: "n8builds-admin:lib/waitlist.ts:52-92", how: "partly", note: "It needs two numbers, and loads every person to count them. That's fine for a small list. The database could count them itself." },
         { at: "n8builds-admin:lib/github.ts:106-119", how: "skips", note: "It asks for the 30 newest runs and looks for each workflow's latest in there. A workflow that isn't among those 30 disappears, so a failing one can turn into \"All passing\"." },
         { at: "portfolio-rank:components/PortfolioGrid.tsx:87-108", how: "partly", note: "The browse page gets the whole list and searches it in the browser. That's fine for 3,381 sites, at about 280 KB before compression. The goal is 50,000, and then it's about 4 MB for every visitor." },
+        { at: "portfolio-rank:lib/tiers-db.mjs:72-73", how: "partly", note: "An index was made for one look-up, and SQLite picks another one for it. Nobody has run ANALYZE, so it doesn't know how the rows are spread. EXPLAIN QUERY PLAN tells you which index is really used." },
       ],
     },
     {
@@ -147,7 +148,7 @@ SD.map = {
       entries: [
         { at: "portfolio-rank:lib/tiers.mjs:211-226", how: "well", note: "A site is placed by its rating minus twice how unsure that rating is, and votes move it only once it has five. Without the five, 734 of 5,328 single wins put a site in the top 10." },
         { at: "portfolio-rank:lib/play/draw.mjs:14-29", how: "well", note: "Most of the sites people are shown still need votes, so each vote goes where it teaches the most." },
-        { at: "portfolio-rank:lib/tiers-db.mjs:351-364", how: "well", note: "A small table counts how many sites sit at each step of rating. To find place 500, it adds up those counts and reads one row. Nothing sorts the whole list." },
+        { at: "portfolio-rank:lib/tiers-db.mjs:351-364", how: "well", note: "A small table counts how many sites sit at each step of rating. To find place 500, it adds up those counts, so nothing sorts the whole list. The last look-up is slower than it should be. That one is under Indexes and paging." },
       ],
     },
     {
@@ -213,6 +214,7 @@ SD.map = {
       entries: [
         { at: "comms-hub:worker/src/backup.ts:126-134", how: "well", note: "Every table is read in one transaction, so the whole copy is from one moment. A test loads it into an empty database and compares every row." },
         { at: "portfolio-rank:scripts/lib/snapshot.mjs:76-85", how: "partly", note: "This backup has really been restored: it took 21 seconds, and every table matched. But the tables are read one after another, so a vote that lands in between can be in one and not in the other." },
+        { at: "portfolio-rank:scripts/lib/snapshot.mjs:31-31", how: "partly", note: "It leaves out tables that can be made again. One of them, called cache, also holds the speed tests, and measuring every site again takes about 8 days. A name doesn't tell you what you can afford to lose." },
       ],
     },
     {
@@ -223,6 +225,7 @@ SD.map = {
         { at: "n8builds-admin:.github/workflows/deploy.yml:53-82", how: "partly", note: "The database changes first, and only by adding, so the old code keeps working during a deploy and after a rollback. The deploy doesn't wait for the tests that run on the same push." },
         { at: "open-ping:migrations/0003_heartbeat_backfill.sql:18-20", how: "partly", note: "An update added a column and left it empty for the rows that were already there. Empty looked like \"never heard from\", so every healthy job would have been reported as down. A second update fills it in." },
         { at: "portfolio-rank:docs/ASSUMPTIONS.md:273-279", how: "partly", note: "A plan for moving to another database: stop writes for a few minutes, count the rows on both sides, and keep the old one for 30 days. It hasn't been tried." },
+        { at: "portfolio-rank:.github/workflows/deploy.yml:122-127", how: "well", note: "Every change to the database only adds something, and it's made before the new code goes live. So the old code keeps working in between." },
       ],
     },
     {
@@ -308,10 +311,12 @@ SD.map = {
     { at: "portfolio-rank:lib/tiers-db.mjs:459-510", title: "A vote during the daily run is marked as handled", note: "The run reads the marked sites, works, then clears every mark, also those that were set meanwhile. That site's stored letter stays old until its next vote." },
     { at: "portfolio-rank:app/api/rank/route.ts:327-341", title: "A saved vote can be shown as failed", note: "The vote is saved, and then a count is read. If that read fails, the page says the vote didn't go through. Trying again is refused, because that pair is used up." },
     { at: "portfolio-rank:pipeline/night-watch.mjs:57-101", title: "If the timers stop, nobody is told", note: "The watch runs in the same Worker, on the same kind of timer, as the job it watches. Something outside should expect to hear from it." },
-    { at: "portfolio-rank:scripts/lib/snapshot.mjs:76-85", title: "The backup isn't from one moment", note: "The tables are read one after another. After a restore, a rating can count a vote that isn't in the votes table." },
+    { at: "portfolio-rank:scripts/lib/snapshot.mjs:76-85", title: "The backup isn't from one moment", note: "The tables are read one after another, and the votes come last. So after a restore, the list of votes can hold one that the ratings never counted." },
+    { at: "portfolio-rank:scripts/lib/snapshot.mjs:31-31", title: "The backup skips results that take a week to get back", note: "The cache table is left out, and it also holds the speed tests and share cards behind 55 of a site's 100 starting points. Rebuild the ranking right after a restore, and many sites change place." },
     { at: "portfolio-rank:lib/cache-lease.mjs:19-22", title: "A lease can be given back by the wrong worker", note: "It's deleted without checking who holds it. Today one daily job measures each site, so it does no harm yet." },
     { at: "portfolio-rank:lib/admin/limits.mjs:56-56", title: "The limits page and the email limit disagree", note: "The page shows a smaller cap than the code uses. On a busy day it says the cap is passed while email still goes out." },
     { at: "portfolio-rank:lib/tiers-db.mjs:67-71", title: "One index does another one's work", note: "Both start with member and then rating, so the longer one can answer everything the shorter one can. Every vote pays to keep them both." },
+    { at: "portfolio-rank:lib/tiers-db.mjs:355-358", title: "One look-up uses the wrong index", note: "Line 73 has an index for it, but SQLite takes the one on line 71 and walks down from the best site. On a made-up list of 2,081 sites, the daily job looked at 12,771 rows where 613 would do. Run EXPLAIN QUERY PLAN on the real database first. If it says the same, run ANALYZE." },
     { at: "portfolio-rank:lib/tiers-db.mjs:218-221", title: "Undo notes are never deleted", note: "Every vote writes one, and undo works for only ten minutes. The nightly clean-up doesn't know about this table." },
   ],
 };
