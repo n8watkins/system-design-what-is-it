@@ -113,7 +113,7 @@ How to behave:
     function lobby() {
       const last = SD.lastScore(id);
       const seen = !raw.hidden || last;
-      root.replaceChildren(
+      SD.swap(root,
         h(
           "section.band.steel",
           null,
@@ -169,7 +169,7 @@ How to behave:
         clock.textContent = clockText(Math.max(0, TOTAL - used));
         clock.classList.toggle("over", used >= TOTAL);
         part.textContent = used >= TOTAL ? "Time's up. Finish your sentence." : PHASES[now][1];
-        lamps.replaceChildren(...PHASES.map((_, i) => h("span.lamp" + (i < now ? ".on" : i === now ? ".half" : ""))));
+        SD.swap(lamps, ...PHASES.map((_, i) => h("span.lamp" + (i < now ? ".on" : i === now ? ".half" : ""))));
       }
       timer.id = setInterval(() => {
         if (document.hidden || ended) return;
@@ -243,7 +243,7 @@ How to behave:
           return lobby();
         }
         if (SD.coach.ready) {
-          root.replaceChildren(h("section.band", null, h("div.in.stack-gap", null, h("h1", null, "Marking your interview"), h("p", { role: "status" }, "Claude is reading the whole conversation and your whiteboard. This can take a minute or two."))));
+          SD.swap(root, h("section.band", null, h("div.in.stack-gap", null, h("h1", null, "Marking your interview"), h("p", { role: "status" }, "Claude is reading the whole conversation and your whiteboard. This can take a minute or two."))));
           try {
             const r = await SD.coach.json(
               `You are marking a finished system design interview for a software developer job. Be honest and exact. An inflated mark hurts them.
@@ -277,7 +277,7 @@ Reply with only JSON: {${CRITERIA.map(([c]) => `"${c}": {"score": 1, "why": "one
       }
       function byHand(x, why) {
         const got = {};
-        root.replaceChildren(
+        SD.swap(root,
           h(
             "section.band",
             null,
@@ -312,7 +312,7 @@ Reply with only JSON: {${CRITERIA.map(([c]) => `"${c}": {"score": 1, "why": "one
         scrollTo(0, 0);
       }
 
-      root.replaceChildren(
+      SD.swap(root,
         h("div.roombar", null, h("div", null, lamps, part), clock, h("button", { type: "button", onclick: finish }, "Finish and get marked")),
         h("div.room", null, h("section", { "aria-label": "Conversation" }, h("h1.visually-hidden", null, x.title), talk, h("div.stack-gap.reply", null, box.el, h("div.row", null, send, box.mic, read), note)), h("section.desk", { "aria-label": "Whiteboard" }, h("h2", null, "Whiteboard"), board.el)),
       );

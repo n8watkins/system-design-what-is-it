@@ -12,7 +12,7 @@
     const saved = () => SD.store.get("check");
 
     function intro() {
-      body.replaceChildren(
+      SD.swap(body,
         h("h1", null, "Starting check"),
         h("p.lede", null, "Eight short questions, from basic to hard. You get no help and no feedback until the end."),
         h("p", null, "Answer the way you'd say it out loud. Two or three sentences is plenty, and \"I don't know\" is a useful answer."),
@@ -29,7 +29,7 @@
         ask(i + 1);
       };
       const note = h("p.small.quiet", { role: "status" });
-      body.replaceChildren(
+      SD.swap(body,
         h("div.lamps", { role: "img", "aria-label": `Question ${i + 1} of ${list.length}` }, list.map((_, k) => h("span.lamp" + (k < i ? ".on" : k === i ? ".half" : "")))),
         h("h1", null, `Question ${i + 1} of ${list.length}`),
         box.el,
@@ -42,7 +42,7 @@
     async function finish() {
       const answers = saved().answers || {};
       if (SD.coach.ready) {
-        body.replaceChildren(h("h1", null, "Reading your answers"), h("p", { role: "status" }, "Claude is marking all eight. This can take a minute or two."));
+        SD.swap(body, h("h1", null, "Reading your answers"), h("p", { role: "status" }, "Claude is marking all eight. This can take a minute or two."));
         try {
           const r = await SD.coach.json(
             `You are marking a system design starting check for a software developer. Be honest, not kind: the marks decide what they study first.
@@ -65,7 +65,7 @@ Reply with only a JSON array of ${list.length} objects in order: {"rating": "sol
     function byHand(why) {
       const answers = saved().answers || {};
       const got = {};
-      body.replaceChildren(
+      SD.swap(body,
         h("h1", null, "Mark your answers"),
         h("p", null, why ? why + " " : "", "Tick each point you made. Be strict: this decides what you study first."),
         list.map((q, i) =>
@@ -92,7 +92,7 @@ Reply with only a JSON array of ${list.length} objects in order: {"rating": "sol
       const { ratings } = saved();
       const next = SD.nextLesson();
       const of = (kind) => list.map((q, i) => ({ q, i, r: ratings[i] })).filter((x) => x.r?.rating === kind);
-      body.replaceChildren(
+      SD.swap(body,
         h("h1", null, "Where you are"),
         h("p.lede", null, `${of("solid").length} solid, ${of("shaky").length} shaky, ${of("missing").length} missing. The course now starts with what's missing.`),
         ["missing", "shaky", "solid"].map((kind) =>

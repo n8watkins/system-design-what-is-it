@@ -48,7 +48,7 @@
       nums.forEach((n, k) => n.classList.toggle("now", k === i));
       svg.setAttribute("aria-valuenow", stops[i]);
       svg.setAttribute("aria-valuetext", caption(stops[i]).replace(/\*\*/g, ""));
-      words.replaceChildren(SD.rich(caption(stops[i])));
+      SD.swap(words, SD.rich(caption(stops[i])));
       if (changed && !quiet) onchange?.(stops[i]);
     }
     const nearest = (v) => stops.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(stops[best] - v) ? i : best), 0);

@@ -1,15 +1,15 @@
 // Tries a lesson the way a learner would, and says what's wrong with it. Takes under a minute.
-//   node tools/try.mjs <lesson> [--projects <folder with the checkouts>] [--shots <folder>] [--only check|draw|play|walk]
+//   node tools/try.mjs <lesson> [--projects <folder with the checkouts>] [--shots <folder>] [--only check|draw|play|walk|phone]
 // It checks the content, draws every diagram at three widths, plays the simulation until every
 // goal is reached, then walks the whole lesson on a desktop and on a phone.
-import { createServer } from "node:http";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { extname, join } from "node:path";
+// "--only phone" plays the simulation on a small phone instead.
+import { existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { APP, load } from "./load.mjs";
 import { check } from "./check.mjs";
 import { quote } from "./excerpts.mjs";
+import { chromium, listen, serve } from "./serve.mjs";
 
 const args = process.argv.slice(2);
 const option = (name, or) => (args.includes("--" + name) ? args[args.indexOf("--" + name) + 1] : or);
@@ -36,32 +36,26 @@ if (part("check")) {
 if (only === "check") process.exit(failed ? 1 : 0);
 
 /* A server that shows only this lesson, with the code it quotes. */
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 const code = `Object.assign(SD.code, ${JSON.stringify(quote(SD, projects))});`;
-const server = createServer((req, res) => {
-  const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
-  const file = join(APP, path === "/" ? "index.html" : path);
-  let body = path === "/data/code.js" ? code : existsSync(file) ? readFileSync(file, extname(file) in TYPES ? "utf8" : undefined) : null;
-  if (body === null) return res.writeHead(404).end();
-  if (path === "/" || path === "/index.html") {
+const { home, close } = await serve({
+  change(path, text) {
+    if (path === "/data/code.js") return code;
+    if (path !== "/index.html") return null;
     const tag = `<script src="lessons/${id}.js"></script>`;
-    body = body.replace(/<script src="lessons\/[^"]+"><\/script>\n/g, "").replace('<script src="js/lesson.js">', `${tag}\n<script src="js/lesson.js">`);
-  }
-  res.writeHead(200, { "content-type": TYPES[extname(file)] || "text/html", "cache-control": "no-store" }).end(body);
+    return text.replace(/<script src="lessons\/[^"]+"><\/script>\n/g, "").replace('<script src="js/lesson.js">', `${tag}\n<script src="js/lesson.js">`);
+  },
 });
-await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-const home = `http://127.0.0.1:${server.address().port}/index.html`;
-
-const { chromium } = createRequire(import.meta.url)("playwright");
 const browser = await chromium.launch();
 async function open(width, theme, hash) {
   const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: theme });
   page.setDefaultTimeout(6000);
-  page.wrong = [];
-  page.on("pageerror", (e) => page.wrong.push(`${e.message} ${(e.stack || "").split("\n")[1]?.trim() || ""}`));
-  page.on("console", (m) => m.type() === "error" && !/Failed to load resource|fonts\.g/.test(m.text()) && page.wrong.push(m.text()));
+  page.wrong = await listen(page);
   await page.goto(home + "#" + hash);
-  await page.addStyleTag({ content: ".top, .rail { position: static !important; }" }); // or they cover the pictures
+  await page.evaluate(() => {
+    const told = new Set();
+    SD.strict = (what) => told.has(what) || (told.add(what), console.error(what));
+  });
+  await page.addStyleTag({ content: ".top, .rail, .lesson > nav { position: static !important; }" }); // or they cover the pictures
   await page.waitForTimeout(600);
   return page;
 }
@@ -85,13 +79,22 @@ async function drawing(width) {
       add("the simulation", sim.el || sim);
       add("the sketch", SD.board(L.why.draw.board).el);
       const m = typeof L.load.model === "string" ? SD.models[L.load.model] : L.load.model;
-      add("the load board", SD.plant(m).el);
+      const plant = SD.plant(m);
+      add("the load board", plant.el);
       const ask = SD.board(m.board);
       for (const k of Object.keys(m.parts)) ask.set(k, { fill: undefined, sub: m.parts[k].what || "" });
       add("the load question", ask.el);
-      await new Promise((r) => setTimeout(r, 400));
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      await wait(400);
+      // The captions change with the dial, so every setting gets a look.
+      const turned = [];
+      for (const v of [3, 10, 30, 100, 1]) {
+        plant.dial.set(v);
+        await wait(30);
+        turned.push(...plant.rig.board.faults().map((f) => `the load board at ${v}×: ${f}`));
+      }
       const wide = [...holder.querySelectorAll("*")].filter((e) => !e.closest("svg") && e.getBoundingClientRect().right > holder.getBoundingClientRect().left + width + 1).slice(0, 2).map((e) => `${e.tagName.toLowerCase()}.${e.className} sticks out sideways`);
-      return [...boards.flatMap(([name, x]) => x.board.faults().map((f) => `${name}: ${f}`)), ...wide];
+      return [...boards.flatMap(([name, x]) => x.board.faults().map((f) => `${name}: ${f}`)), ...turned, ...wide];
     },
     { id, width },
   );
@@ -101,7 +104,7 @@ async function drawing(width) {
 const shoot = async (page, name, sel) => shots && (await page.locator(sel).first().screenshot({ path: join(shots, `${id}-${name}.png`) }));
 
 /** Plays the simulation with tools/plays/<lesson>.mjs until every goal's lamp is lit. */
-async function play(page) {
+async function play(page, tag = "") {
   const file = join(import.meta.dirname, "plays", id + ".mjs");
   if (!existsSync(file)) return [`tools/plays/${id}.mjs is missing`];
   const { default: script } = await import(pathToFileURL(file).href);
@@ -131,7 +134,10 @@ async function play(page) {
     async goal(g, seconds = 90) {
       const end = Date.now() + (seconds * 1000) / 8;
       while (Date.now() < end) {
-        if (await lit(g)) return shoot(page, `goal-${g}`, "#step-try");
+        if (await lit(g)) {
+          if (shots) await page.waitForTimeout(150); // the picture is for the layout, so let things settle
+          return shoot(page, `${tag}goal-${g}`, "#step-try");
+        }
         await page.waitForTimeout(60);
       }
       throw new Error(`the goal "${g}" wasn't reached within ${seconds} simulated seconds`);
@@ -140,7 +146,7 @@ async function play(page) {
   try {
     await script(kit);
   } catch (e) {
-    await shoot(page, "play-failed", "#step-try");
+    await shoot(page, tag + "play-failed", "#step-try");
     return [e.message.split("\n").slice(0, 3).join(" ")];
   } finally {
     await page.evaluate(() => (SD.speed = 1));
@@ -156,7 +162,8 @@ async function walk(width, theme, withPlay) {
   const L = await page.evaluate((id) => JSON.parse(JSON.stringify(SD.lessons[id])), id);
   const problems = [];
   const plain = (t) => t.replace(/\*\*|`/g, "");
-  const choose = (scope, q) => scope.locator(".choices button", { hasText: plain(q.choices.find((c) => c.right).text) }).first().click();
+  const whole = (t) => new RegExp("^\\s*" + plain(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+") + "\\s*$");
+  const choose = (scope, q) => scope.locator(".choices button", { hasText: whole(q.choices.find((c) => c.right).text) }).first().click();
   let at = "the start";
   const next = async (step) => {
     await page.locator(`#step-${step} .foot button.go`).click();
@@ -233,7 +240,9 @@ async function walk(width, theme, withPlay) {
       await page.locator("#step-say button.go", { hasText: "Answer" }).click();
       await page.waitForTimeout(150);
     }
-    for (const c of await page.$$("#step-say .selfcheck input")) await c.check();
+    const boxes = await page.locator("#step-say .selfcheck input").count();
+    if (boxes !== L.say.points.length) problems.push(`${boxes} boxes to tick for ${L.say.points.length} points`);
+    for (let i = 0; i < boxes; i++) await page.locator("#step-say .selfcheck input").nth(i).check();
     await page.locator("#step-say button.go", { hasText: "Save my marks" }).click();
     await page.waitForTimeout(150);
     await shoot(page, `${tag}-8-say`, "#step-say");
@@ -253,11 +262,20 @@ async function walk(width, theme, withPlay) {
 
 const jobs = [];
 if (part("draw")) jobs.push(Promise.all([330, 640, 893].map(drawing)).then((r) => say("diagrams", r.flat(), "clean at 330, 640 and 893 pixels")));
-if (part("play") && only) jobs.push(open(1280, "light", "lesson-" + id).then(async (page) => (await page.evaluate((id) => (SD.store.set("lesson-" + id, { step: 2 }), SD.show()), id), await page.waitForTimeout(500), say("simulation", await play(page), "every goal can be reached"))));
+async function playOnly(width, theme, tag, name) {
+  const page = await open(width, theme, "lesson-" + id);
+  await page.evaluate((id) => (SD.store.set("lesson-" + id, { step: 2 }), SD.show()), id);
+  await page.waitForTimeout(500);
+  const missed = await play(page, tag);
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  say(name, [...missed, ...(over > 0 ? [`the page scrolls sideways by ${over}px`] : []), ...page.wrong], "every goal can be reached");
+}
+if (only === "play") jobs.push(playOnly(1280, "light", "", "simulation"));
+if (only === "phone") jobs.push(playOnly(360, "dark", "phone-", "simulation on a phone"));
 if (part("walk")) jobs.push(walk(1280, "light", true).then((r) => say("walk at 1280, light, with the simulation", r, "all eight steps work")), walk(390, "dark", false).then((r) => say("walk at 390, dark", r, "all eight steps work")));
 await Promise.all(jobs);
 await browser.close();
-server.close();
+close();
 if (shots) console.log(`Pictures are in ${shots}`);
 console.log(failed ? `${failed} of the checks found problems` : `${id} passes`);
 process.exit(failed ? 1 : 0);

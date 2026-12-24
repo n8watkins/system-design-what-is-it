@@ -35,7 +35,7 @@
         if (order[k].item.right) b.classList.add("right");
       });
       pass?.remove();
-      say.replaceChildren(h("div.say", null, h("p", null, h("strong", null, ok === 1 ? "Right first time." : ok ? "Right." : "The answer is the one with the lamp lit.")), paras(question.why)));
+      SD.swap(say, h("div.say", null, h("p", null, h("strong", null, ok === 1 ? "Right first time." : ok ? "Right." : "The answer is the one with the lamp lit.")), paras(question.why)));
       if (!quiet) onanswer?.({ ok: ok === 1, tries, shown: !ok });
     }
     function pick(button, item) {
@@ -45,13 +45,13 @@
       button.classList.add("wrong");
       button.disabled = true;
       if (tries >= 2 || buttons.length <= 2) return finish(0);
-      say.replaceChildren(h("div.say.bad", null, h("p", null, h("strong", null, "Not that one. "), rich(item.hint || "Try again."))));
+      SD.swap(say, h("div.say.bad", null, h("p", null, h("strong", null, "Not that one. "), rich(item.hint || "Try again."))));
     }
     function stuck() {
       const hint = question.hint || order.find(({ item }) => !item.right)?.item.hint;
       if (tries === 0 && hint) {
         tries = 1;
-        say.replaceChildren(h("div.say", null, h("p", null, h("strong", null, "A hint. "), rich(hint)), h("p", null, "Now have a go. A wrong guess teaches more than no guess.")));
+        SD.swap(say, h("div.say", null, h("p", null, h("strong", null, "A hint. "), rich(hint)), h("p", null, "Now have a go. A wrong guess teaches more than no guess.")));
         pass.textContent = "Show me the answer";
       } else {
         tries++;
@@ -155,9 +155,9 @@
         for (const no of missed) listing.querySelector(`[data-no="${no}"]`)?.classList.add("missed");
         if (missed.length) say.append(h("div.say.bad", null, h("p", null, h("strong", null, `Not line ${missed[missed.length - 1]}. `), rich(question.hint))));
         const pass = h("button.plain", { type: "button", onclick: () => (missed.length || tries ? finish(false) : hint(say, pass)) }, missed.length ? "Show me the line" : "I don't know yet");
-        box.replaceChildren(h("p.ask", null, rich(question.q)), h("p.quiet.small", null, touch ? "Tap a line, then confirm it." : "Choose a line."), listing, say, pass);
+        SD.swap(box, h("p.ask", null, rich(question.q)), h("p.quiet.small", null, touch ? "Tap a line, then confirm it." : "Choose a line."), listing, say, pass);
       } else {
-        box.replaceChildren(
+        SD.swap(box,
           h("p.ask", null, rich(question.q)),
           SD.listing(question.ref, { lines: question.right }),
           h("div.say", null, paras(question.why)),
@@ -168,7 +168,7 @@
     }
     function hint(say, pass) {
       tries = 1;
-      say.replaceChildren(h("div.say", null, h("p", null, h("strong", null, "A hint. "), rich(question.hint))));
+      SD.swap(say, h("div.say", null, h("p", null, h("strong", null, "A hint. "), rich(question.hint))));
       pass.textContent = "Show me the line";
     }
     function pick(no) {

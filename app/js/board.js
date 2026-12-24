@@ -77,16 +77,19 @@
       const cell = width / cols;
       const gap = small ? 34 : 62;
       const w = Math.min(spec.boxWidth || 184, cell - (cols > 1 ? gap : 6));
-      const pitch = grid.pitch || spec.pitch || (small ? 112 : 118);
-      const height = pitch * (rows - 1) + BOX + 34;
+      for (const n of Object.values(nodes)) n.w = w + ((width - w) / Math.max(1, cols - 1)) * ((n.span || 1) - 1);
+      // Where a name takes two lines, every box grows, so there's always room for the caption.
+      const more = Object.values(nodes).some(tall) ? 16 : 0;
+      const h = BOX + more;
+      const pitch = (grid.pitch || spec.pitch || (small ? 112 : 118)) + more;
+      const height = pitch * (rows - 1) + h + 34;
       svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
       svg.setAttribute("height", height);
       for (const n of Object.values(nodes)) {
         const [c, r] = (small && n.small) || n.at;
-        n.w = w + ((width - w) / Math.max(1, cols - 1)) * ((n.span || 1) - 1);
-        n.h = BOX;
+        n.h = h;
         n.x = cols > 1 ? w / 2 + (c * (width - w)) / (cols - 1) : width / 2;
-        n.y = 17 + BOX / 2 + pitch * r;
+        n.y = 17 + h / 2 + pitch * r;
         n.g.setAttribute("transform", `translate(${n.x} ${n.y})`);
         n.box.setAttribute("x", -n.w / 2);
         n.box.setAttribute("y", -n.h / 2);
@@ -104,18 +107,22 @@
       for (const l of Object.values(links)) route(l);
     }
 
+    const tall = (n) => wrap(n.name, n.w - 14, 16).length > 1;
+
     function write(n) {
       const metered = n.fill !== undefined;
       const lines = wrap(n.name, n.w - 14, 16);
-      const subs = n.sub ? wrap(String(n.sub), n.w - 10, 13.5).slice(0, lines.length > 1 ? 1 : 2) : [];
+      const subs = n.sub ? wrap(String(n.sub), n.w - 10, 13.5) : [];
       const total = lines.length * 17 + subs.length * 15;
       let y = -total / 2 + 13 - (metered ? 6 : 0);
-      n.nameEl.replaceChildren(...lines.map((t, i) => s("tspan", { x: 0, y: y + i * 17 }, t)));
+      SD.swap(n.nameEl, ...lines.map((t, i) => s("tspan", { x: 0, y: y + i * 17 }, t)));
       y += lines.length * 17 - 1;
-      n.subEl.replaceChildren(...subs.map((t, i) => s("tspan", { x: 0, y: y + i * 15 }, t)));
+      SD.swap(n.subEl, ...subs.map((t, i) => s("tspan", { x: 0, y: y + i * 15 }, t)));
       for (const st of STATES) n.g.classList.toggle(st, n.state === st);
       n.meter.style.display = n.fillEl.style.display = metered ? "" : "none";
       if (metered) n.fillEl.setAttribute("width", Math.max(0, Math.min(1, n.fill)) * (n.w - 18));
+      // The tests listen here for text that sticks out of its box while a simulation runs.
+      if (SD.strict) for (const t of [n.nameEl, n.subEl]) if (t.textContent && t.getBBox().width > n.w - 4) SD.strict(`"${[...t.children].map((x) => x.textContent).join(" ")}" is too wide for the box ${n.id}, which is ${Math.round(n.w)}px wide`);
     }
 
     /* Lines run square to the page. "way" says which leg comes first when the
@@ -144,7 +151,7 @@
       else if (plumb && way !== "left" && way !== "right") p = [[a.x + shift, a.y + (sy * a.h) / 2], [b.x + shift, b.y - (sy * b.h) / 2]];
       else if (way === "over" || way === "under") {
         const side = way === "over" ? -1 : 1;
-        const edge = side * (BOX / 2 + 22 + Math.abs(shift));
+        const edge = side * (a.h / 2 + 22 + Math.abs(shift));
         const y = side < 0 ? Math.min(a.y, b.y) + edge : Math.max(a.y, b.y) + edge;
         p = [[a.x + sx * 14, a.y + (side * a.h) / 2], [a.x + sx * 14, y], [b.x - sx * 14, y], [b.x - sx * 14, b.y + (side * b.h) / 2]];
       } else if (way === "left" || way === "right") {
@@ -224,7 +231,7 @@
             same = false;
           }
         }
-        if (!same && n.w) write(n);
+        if (!same && n.w) (tall(n) && n.h === BOX ? layout() : write(n));
       },
       /** Change how a line looks: "", "thin", "off" or "bad"; and its label. */
       line(id, kind, label) {
@@ -431,7 +438,7 @@
       say(text) {
         if (status.dataset.text === text) return;
         status.dataset.text = text;
-        status.replaceChildren(SD.rich(text));
+        SD.swap(status, SD.rich(text));
       },
       /** A small table on a dark plate, for what a database holds. Returns (rows) => {}. */
       table(heads, caption) {
@@ -439,7 +446,7 @@
         const t = h("table.rows", null, caption ? h("caption", null, caption) : null, h("thead", null, h("tr", null, heads.map((x) => h("th", { scope: "col" }, x)))), body);
         el.insertBefore(t, status);
         const draw = (rows) =>
-          body.replaceChildren(
+          SD.swap(body,
             ...(rows.length ? rows : [["(empty)", ...heads.slice(1).map(() => "")]]).map((r) =>
               h("tr" + (r.tone ? "." + r.tone : ""), null, (r.cells || r).map((c) => h("td", null, c))),
             ),

@@ -8,6 +8,7 @@
       const el = h("div.stack-gap");
       let tries = 0;
       const near = (v) => (x.low !== undefined ? v >= x.low && v <= x.high : Math.abs(v - x.answer) <= Math.abs(x.answer) * 0.1);
+      const slack = x.low !== undefined ? Math.floor((Math.min(x.high - x.answer, x.answer - x.low) / Math.abs(x.answer)) * 20 + 1e-9) * 5 : 10;
       const worked = (r) => [
         h("div.say", null, h("p", null, h("strong", null, r.ok ? "Right first time. " : r.shown ? "Here's how it works out. " : "Right. "), `About ${SD.num(x.answer, x.answer < 10 ? 2 : 0)} ${x.unit}.`), h("ol", null, x.steps.map((t) => h("li", null, rich(t))))),
         h("p", null, h("strong", null, "The point: "), rich(x.point)),
@@ -18,7 +19,7 @@
       const finish = (r) => {
         SD.undraft(field);
         form.remove();
-        say.replaceChildren(...worked(r));
+        SD.swap(say, ...worked(r));
         onanswer(r);
       };
       const read = () => {
@@ -33,20 +34,20 @@
             e.preventDefault();
             const v = read();
             if (Number.isNaN(v)) {
-              say.replaceChildren(h("p", null, "Type a number, like 1200 or 1.2k."));
+              SD.swap(say, h("p", null, "Type a number, like 1200 or 1.2k."));
               return;
             }
             tries++;
             if (near(v)) return finish({ ok: tries === 1, tries, shown: false });
             if (tries >= 3) return finish({ ok: false, tries, shown: true });
             const off = v / x.answer;
-            say.replaceChildren(h("div.say.bad", null, h("p", null, h("strong", null, off > 1 ? "Too high" : "Too low", off > 10 || off < 0.1 ? ", by more than ten times. " : ". "), tries === 1 ? rich(x.hint) : rich(`Do the first step only: ${x.steps[0]}`))));
+            SD.swap(say, h("div.say.bad", null, h("p", null, h("strong", null, off > 1 ? "Too high" : "Too low", off > 10 || off < 0.1 ? ", by more than ten times. " : ". "), tries === 1 ? rich(x.hint) : rich(`Do the first step only: ${x.steps[0]}`))));
           },
         },
         h("label.field", { for: field.id }, "Your number", h("span.row", null, h("span.short", null, field), h("span", null, x.unit))),
         h("div.row", null, h("button.go", { type: "submit" }, "Check it"), h("button.plain", { type: "button", onclick: () => finish({ ok: false, tries: tries + 1, shown: true }) }, "Work it out for me")),
       );
-      el.append(h("p.ask", null, rich(x.q)), h("p.quiet.small", null, "Round hard. Within 10% counts, and paper beats a calculator."), form, say);
+      el.append(h("p.ask", null, rich(x.q)), h("p.quiet.small", null, slack >= 5 ? `Round hard. Within ${slack}% counts, and paper beats a calculator.` : "Round hard. Paper beats a calculator."), form, say);
       return el;
     },
 
@@ -60,7 +61,7 @@
       const worked = (r) => h("div.say", null, h("p", null, h("strong", null, r.ok ? "That's it, first time. " : "What it needs, and why:")), h("ul", null, x.need.map(([a, b, why]) => h("li", null, h("strong", null, `${a} to ${b}. `), rich(why)))), h("p", null, rich(x.point)));
       const finish = (r) => {
         row.remove();
-        say.replaceChildren(worked(r));
+        SD.swap(say, worked(r));
         onanswer({ ...r, board: wb.value });
       };
       const row = h(
@@ -75,7 +76,7 @@
               tries++;
               if (!gone.length) return finish({ ok: tries === 1, tries, shown: false });
               if (tries >= 3) return finish({ ok: false, tries, shown: true });
-              say.replaceChildren(h("div.say.bad", null, h("p", null, h("strong", null, gone.length === 1 ? "One arrow is missing. " : `${gone.length} arrows are missing. `), rich(tries === 1 ? x.hint : `Start with this one: what should ${gone[0][0]} point to?`))));
+              SD.swap(say, h("div.say.bad", null, h("p", null, h("strong", null, gone.length === 1 ? "One arrow is missing. " : `${gone.length} arrows are missing. `), rich(tries === 1 ? x.hint : `Start with this one: what should ${gone[0][0]} point to?`))));
             },
           },
           "Check my sketch",
@@ -127,7 +128,7 @@
         const r = { picked, said: box.field.value.trim(), ok: false, shown: picked !== x.best, tries: 1 };
         SD.undraft(box.field);
         form.remove();
-        say.replaceChildren(h("div.turn.me", null, h("p", null, h("strong", null, "You: "), x.options[picked].text), paras(r.said)), ...worked(r));
+        SD.swap(say, h("div.turn.me", null, h("p", null, h("strong", null, "You: "), x.options[picked].text), paras(r.said)), ...worked(r));
         onanswer(r);
       });
       const form = h("div.stack-gap", null, h("div.choices", { role: "group", "aria-label": "Your decision" }, buttons), box.el, h("div.row", null, go, box.mic), note);

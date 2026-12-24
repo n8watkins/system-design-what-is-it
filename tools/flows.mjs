@@ -101,7 +101,7 @@ function learner(name) {
       const context = await browser.newContext(device || { viewport: { width: 1280, height: 900 } });
       const page = await context.newPage();
       page.setDefaultTimeout(5000);
-      page.wrong = listen(page);
+      page.wrong = await listen(page);
       pages.push(page);
       if (day) await page.clock.setFixedTime(new Date(Date.now() + day * 864e5));
       if (mode !== "none") {
@@ -138,6 +138,10 @@ const say = async (page, scope, text = ANSWER) => {
   await page.waitForTimeout(350);
 };
 const button = (page, text) => page.locator("button", { hasText: text });
+/** Ticks the first boxes on the page. Fails when there aren't that many. */
+const tick = async (page, scope, many) => {
+  for (let i = 0; i < many; i++) await page.locator(scope + " input[type=checkbox]").nth(i).check();
+};
 
 const journeys = {
   async "answering out loud, marked by Claude"(it) {
@@ -199,7 +203,7 @@ const journeys = {
     await button(page, "Finish and get marked").click();
     await page.waitForTimeout(300);
     it.ok("the learner marks it", /Mark your interview/.test(await page.innerText("#main")));
-    for (const c of (await page.$$(".selfcheck input")).slice(0, 9)) await c.check();
+    await tick(page, "#main", 9);
     await button(page, "See my marks").click();
     await page.waitForTimeout(200);
     const report = await page.innerText("#main");
@@ -260,6 +264,7 @@ const journeys = {
     await page.waitForTimeout(400);
     const report = await page.innerText("#main");
     it.ok("Claude's report has all three kinds", /3 solid, 3 shaky, 2 missing/.test(report), report.slice(0, 120));
+    it.ok("it lists all eight, with a reason each", (report.match(/One plain reason\./g) || []).length === 8 && ["Missing", "Shaky", "Solid"].every((w) => report.split("\n").includes(w)), report.slice(0, 300));
     await it.shot(page, "report");
     it.ok("the course changes its order", (await page.evaluate(() => SD.order().join())) !== before);
     await page.evaluate(() => (location.hash = "start"));
@@ -275,9 +280,9 @@ const journeys = {
     await page.waitForTimeout(200);
     it.ok("without Claude they mark themselves", /Mark your answers/.test(await page.innerText("#main")));
     await it.shot(page, "by-hand");
-    for (const c of (await page.$$("#main input[type=checkbox]")).slice(0, 6)) await c.check();
+    await tick(page, "#main", 6);
     await button(page, "Show the report").click();
-    it.ok("and get a report", /Where you are/.test(await page.innerText("#main")));
+    it.ok("and get a report", /Where you are/.test(await page.innerText("#main")) && (await page.locator("#main li").count()) === 8);
     await page.reload();
     await page.waitForTimeout(300);
     it.ok("which is still there after a reload", /Where you are/.test(await page.innerText("#main")));
@@ -287,7 +292,7 @@ const journeys = {
     const page = await it.open("story-mailroom", { mode: "none" });
     await say(page, "#main");
     await say(page, "#main");
-    for (const i of [0, 1, 2]) await page.locator("#main input[type=checkbox]").nth(i).check();
+    await tick(page, "#main", 3);
     await button(page, "Save my marks").click();
     await page.evaluate(() => (location.hash = "interviews"));
     await page.waitForTimeout(200);

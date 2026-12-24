@@ -174,11 +174,11 @@ board: {
 
 - `outside: true` draws a dashed box, for things you don't run.
 - A node's `state` is one of `ok` (lamp lit), `busy` (amber), `full` (red), `down` (broken) or `idle` (lamp off). With no state it has no lamp.
-- `fill` (0 to 1) shows a meter. `sub` is the small text under the name: about 20 characters on a phone.
+- `fill` (0 to 1) shows a meter. `sub` is the small text under the name. A line holds about 13 characters on a small phone, and there are two lines at most. If a name needs two lines, every box on the board grows to make room.
 - A link's `kind` is nothing for the main flow, `"thin"` for side trips, `"off"` for one that isn't used, `"bad"` for a broken one.
 - Lines run square to the page. If two boxes share neither a row nor a column, `way` picks the route: `"down"`, `"across"`, `"jog"`, `"step"`, or round the outside with `"over"`, `"under"`, `"left"`, `"right"`. `smallWay` is for phones.
 - `shift` moves a line sideways, so a pair there and back can sit side by side. `[start, end]` moves each end by its own amount. `smallShift` is for phones. `labelSide: -1` puts the label on the other side.
-- Keep it under nine boxes. The tool tells you when a line runs behind a box, two lines lie on top of each other, or a label doesn't fit.
+- Keep it under nine boxes. The tool tells you when a line runs behind a box, two lines lie on top of each other, or a label or caption doesn't fit, at every setting of the dial.
 
 ## The simulation kit
 
@@ -210,6 +210,7 @@ build: (reach) =>
 - `rig.board.send("ask", { tone, text, time, back, stop, then })` sends a dot down a line. `tone` is `good`, `warn`, `bad`, `b` (blue) or `ghost`. `text` is one or two characters inside it. `back` runs it the other way. `stop: 0.5` loses it half way. `then` runs when it arrives.
 - `rig.board.line("ask", "bad", "new label")` changes a line.
 - `rig.out.set("wait", 1.4, "bad")` sets a readout. The tone is `"bad"`, `"warn"` or nothing. `rig.scope.push({ waiting: 3 })` adds a point to the chart: push at a steady rate, about ten a second.
+- `SD.swap(el, ...)` changes what's inside an element of your own. It takes what `h` takes, lists and null included. The browser's `replaceChildren` prints those as words.
 - `rig.say("Text with **bold**.")` is the sentence under the board. Don't change it many times a second.
 - `rig.story(async (t) => { await t.go("ask", { text: "1" }); await t.wait(1); })` plays steps in order, when the learner starts something and watches it happen. A new story ends the old one.
 - For something the board can't show (a ruler, a ring, a grid of rows, a timeline), draw your own SVG with `SD.s("rect.box", { x, y })` and put it in with `rig.el.insertBefore(mine, rig.el.firstChild)`. Give it a `viewBox`, `width: 100%`, colors from the CSS variables (`var(--ink)`, `--raised`, `--panel`, `--flow`, `--lamp`, `--amber`, `--fault`, `--soft`), text of at least 14 pixels at phone width, and an `aria-label`. Test it at 330 pixels wide. If it can be dragged, it must also work with the arrow keys, and with buttons at least 44 pixels tall.

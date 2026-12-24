@@ -65,12 +65,12 @@
       const n = ideas.reduce((a, i) => a + i.entries.length, 0);
       const columns = only ? [only] : projects;
       count.textContent = `${many(ideas.length, "idea", "ideas")} in ${many(n, "place", "places")}.`;
-      list.replaceChildren(
+      SD.swap(list,
         h("div.across.heads", { "aria-hidden": "true", style: `--columns: ${columns.length}` }, h("span.what", null, "Idea"), columns.map((p) => h("span.cell", null, p))),
         ...ideas.map((i) => row(i, columns, n <= 12)),
       );
       const mine = data.fixes.filter((f) => !only || project(f) === only);
-      fixes.replaceChildren(
+      SD.swap(fixes,
         h("h2", null, "Worth fixing"),
         h("p", null, "Real problems found while reading the code, the ones that matter most first. They're listed here so lessons stay lessons. Fix them when you like."),
         ...[...new Set(mine.map(project))].map((name) => {

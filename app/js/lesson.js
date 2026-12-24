@@ -76,7 +76,7 @@
       const open = (i) => {
         const item = lesson.code.items[i];
         if (!item) return;
-        holders[i].replaceChildren(
+        SD.swap(holders[i],
           SD.point(item, {
             saved: answers[i],
             onanswer: (r) => {
@@ -109,7 +109,7 @@
           plant.el,
           next?.length ? h("div", null, h("h3", null, "What you'd change, in order"), h("ol", null, next.map((n) => h("li", null, rich(n))))) : null,
         );
-        box.replaceChildren(h("p.ask", null, rich(q)), say);
+        SD.swap(box, h("p.ask", null, rich(q)), say);
         if (!quiet) done({ load: result });
         else queueMicrotask(() => done({ load: result }, true));
       }
@@ -123,7 +123,7 @@
           if (answers.includes(id)) return reveal({ ok: tries === 1, tries, shown: false });
           if (tries >= 2) return reveal({ ok: false, tries, shown: true });
           board.set(id, { state: "ok" });
-          after.replaceChildren(h("div.say.bad", null, h("p", null, h("strong", null, `Not ${m.parts[id].name.toLowerCase()}. `), rich(m.parts[id].no || hint))));
+          SD.swap(after, h("div.say.bad", null, h("p", null, h("strong", null, `Not ${m.parts[id].name.toLowerCase()}. `), rich(m.parts[id].no || hint))));
         });
         box.append(
           h("p.ask", null, rich(q)),
@@ -137,7 +137,7 @@
               onclick(e) {
                 if (tries) return reveal({ ok: false, tries, shown: true });
                 tries = 1;
-                after.replaceChildren(h("div.say", null, h("p", null, h("strong", null, "A hint. "), rich(hint))));
+                SD.swap(after, h("div.say", null, h("p", null, h("strong", null, "A hint. "), rich(hint))));
                 e.currentTarget.textContent = "Show me";
               },
             },
@@ -164,7 +164,7 @@
         const question = id && SD.recall.question(id);
         if (!question) return;
         const from = id.split(":")[0];
-        holders[i].replaceChildren(
+        SD.swap(holders[i],
           from === lesson.id ? "" : h("p.quiet.small", null, `From an earlier lesson: ${SD.lessons[from].title.toLowerCase()}`),
           SD.covered(question, {
             saved: answers[i],
@@ -225,7 +225,7 @@
       return i + 1 < n ? "on" : i + 1 === n ? "half" : "";
     };
     function drawRail() {
-      rail.replaceChildren(
+      SD.swap(rail,
         ...STEPS.map((_, i) => {
           const name = named(lesson, i, 1);
           const lamp = h("span.lamp" + (lampOf(i) ? "." + lampOf(i) : ""));
@@ -253,7 +253,7 @@
         const following = STEPS[i + 1];
         if (made.length > i + 1) return;
         if (following) {
-          foot.replaceChildren(
+          SD.swap(foot,
             h(
               "button.go",
               {
@@ -272,7 +272,7 @@
         } else {
           if (!saved().done) SD.store.set(key, { done: SD.today(), step: STEPS.length });
           drawRail();
-          foot.replaceChildren(ending());
+          SD.swap(foot, ending());
         }
       };
       const body = h("div.body.stack-gap");

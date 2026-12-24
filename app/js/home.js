@@ -67,7 +67,7 @@
     const draw = () => {
       const total = SD.order().filter((id) => SD.lessons[id]).length;
       const n = SD.order().filter((id) => SD.standing(id).state === "done").length;
-      body.replaceChildren(
+      SD.swap(body,
         h("h2", null, "Four weeks, five lessons a week"),
         h("p", null, n ? `${n} of ${total} lessons done. ` : "", "A lesson takes about 40 minutes, and each week ends with a mock interview. A window lights up when you finish."),
         wall(),

@@ -47,7 +47,14 @@
     if (cls) el.className = cls;
     return fill(el, attrs, kids);
   };
-  /** The same for SVG. */
+  /** Swaps what's inside an element. Takes the same as h: text, nodes, lists of nodes, and
+      null for nothing. (The browser's own replaceChildren prints lists and null as words.) */
+  SD.swap = (el, ...kids) => {
+    el.replaceChildren();
+    add(el, kids);
+    return el;
+  };
+  /** The same as h, for SVG. */
   SD.s = (tag, attrs, ...kids) => {
     const [name, cls] = split(tag);
     const el = document.createElementNS(SVG, name);
@@ -302,7 +309,7 @@
     const rest = hash.slice(name.length + 1);
     for (const fn of leave.splice(0)) fn();
     const main = document.getElementById("main");
-    main.replaceChildren(draw(rest));
+    SD.swap(main, draw(rest));
     for (const a of document.querySelectorAll(".top nav a")) {
       const here = a.getAttribute("href").slice(1) === (name in pages ? ({ lesson: "start", check: "start", interview: "interviews", sheet: "interviews", story: "interviews" }[name] || name) : "start");
       if (here) a.setAttribute("aria-current", "page");

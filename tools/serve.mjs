@@ -28,8 +28,35 @@ export async function serve({ app = APP, change = () => null } = {}) {
 
 export const { chromium, devices } = createRequire(import.meta.url)("playwright");
 
-/** Collects what goes wrong on a page, leaving out the fonts, which a test may not reach. */
-export function listen(page) {
+/* Runs in the page. Some words only reach the screen by mistake: a list or a null handed to
+   something that expects text, or a sum that went wrong. Code on the page may hold them. */
+function watch() {
+  const mistake = (t) => /\[object |\bundefined\b|\bNaN\b/.test(t) || /^\s*(null|true|false|-?Infinity)\s*$/.test(t);
+  const look = (text) => {
+    const el = text.parentElement;
+    if (!el || !mistake(text.data) || el.closest("pre, code, .listing, script, style, textarea")) return;
+    const where = el.getAttribute("class") || el.parentElement?.getAttribute("class") || "";
+    console.error("the page says: " + text.data.trim().slice(0, 60) + " (in " + el.tagName.toLowerCase() + " " + where + ")");
+  };
+  const inside = (node) => {
+    const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) look(walk.currentNode);
+  };
+  new MutationObserver((list) => {
+    for (const m of list) {
+      if (m.type === "characterData") look(m.target);
+      for (const n of m.addedNodes) {
+        if (n.nodeType === 3) look(n);
+        else if (n.nodeType === 1) inside(n);
+      }
+    }
+  }).observe(document, { subtree: true, childList: true, characterData: true });
+}
+
+/** Collects what goes wrong on a page, leaving out the fonts, which a test may not reach.
+    Call it before the page opens anything. */
+export async function listen(page) {
+  await page.addInitScript(watch);
   const errors = [];
   page.on("pageerror", (e) => errors.push(`${e.message} ${(e.stack || "").split("\n")[1]?.trim() || ""}`));
   page.on("console", (m) => m.type() === "error" && !/Failed to load resource|fonts\.g/.test(m.text()) && errors.push(m.text()));

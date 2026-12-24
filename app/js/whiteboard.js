@@ -116,7 +116,7 @@
         ["Choose a part above to put it here.", "Drag to move it. Tap it, then tap", "another, to join them with an arrow."].forEach((t, i) =>
           out.push(s("text.wb-empty", { x: width / 2, y: height / 2 - 14 + i * 24, "text-anchor": "middle" }, t)),
         );
-      svg.replaceChildren(...out);
+      SD.swap(svg, ...out);
       tools(find);
     }
     function redraw(focus) {
@@ -175,11 +175,11 @@
       const button = (text, fn) => h("button", { type: "button", onclick: fn }, text);
       if (joining) {
         note.textContent = `Now choose the box that ${find[joining].name} points to.`;
-        bar.replaceChildren(button("Cancel", () => ((joining = null), draw())));
+        SD.swap(bar, button("Cancel", () => ((joining = null), draw())));
       } else if (chosen?.box && find[chosen.box]) {
         const b = find[chosen.box];
         note.textContent = "";
-        bar.replaceChildren(h("strong", null, b.name), button("Draw an arrow from it", () => ((joining = b.id), draw())), button("Remove", () => drop(chosen)));
+        SD.swap(bar, h("strong", null, b.name), button("Draw an arrow from it", () => ((joining = b.id), draw())), button("Remove", () => drop(chosen)));
       } else if (chosen?.line !== undefined && lines[chosen.line]) {
         const l = lines[chosen.line];
         const label = h("input", { type: "text", value: l.label || "", placeholder: "What does it carry?", maxlength: 24, "aria-label": "What this line carries" });
@@ -189,7 +189,7 @@
           save();
         });
         note.textContent = "";
-        bar.replaceChildren(
+        SD.swap(bar,
           h("strong", null, `${find[l.from].name} to ${find[l.to].name}`),
           label,
           button("Turn it round", () => {

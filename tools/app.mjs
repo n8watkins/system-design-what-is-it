@@ -115,7 +115,7 @@ const SIZES = [
 const jobs = SIZES.map(([width, height, theme]) => async () => {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme, reducedMotion: "reduce" });
   const page = await context.newPage();
-  const errors = listen(page);
+  const errors = await listen(page);
   const out = [];
   await page.goto(home);
   for (const screen of screens) {
