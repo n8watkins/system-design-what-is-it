@@ -255,7 +255,10 @@
       if (Object.keys(both).some((k) => JSON.stringify(both[k]) !== JSON.stringify(data[k]))) later(d.id);
     }
     if (!snap.metadata?.fromCache) for (const id of Object.keys(docs)) if (!there.has(id)) later(id);
-    if (changed) for (const fn of listeners) fn("*");
+    if (!changed) return;
+    // A screen that listens draws itself again. Any other is drawn again, unless they've begun on it.
+    if (listeners.size) for (const fn of listeners) fn("*");
+    else if (SD.shown && !begun) SD.show();
   })();
 
   /* Unsent text in any box with an id survives a reload. */
@@ -297,6 +300,8 @@
 
   const pages = {};
   let leave = [];
+  let begun = false;
+  for (const kind of ["pointerdown", "keydown", "wheel"]) document.addEventListener(kind, () => (begun = true), { capture: true, passive: true });
   /** page("lesson", (rest) => element) shows for #lesson-<rest>. */
   SD.page = (name, draw) => (pages[name] = draw);
   /** Runs when the current page is left: stop simulations, timers and so on. */
@@ -322,5 +327,6 @@
       title.focus({ preventScroll: true });
     }
     SD.shown = true;
+    begun = false;
   };
 }

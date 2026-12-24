@@ -222,7 +222,8 @@ async function walk(width, theme, withPlay) {
       await page.evaluate(
         ({ id, x }) => {
           const names = [...new Set(x.need.flatMap(([a, b]) => [a, b]))];
-          const boxes = names.map((name, i) => ({ id: i + 1, name, x: ((i % 3) + 0.5) / 3, y: 50 + 110 * Math.floor(i / 3) }));
+          const across = innerWidth < 500 ? 2 : 3;
+          const boxes = names.map((name, i) => ({ id: i + 1, name, x: ((i % across) + 0.5) / across, y: 50 + 110 * Math.floor(i / across) }));
           SD.store.set("board-" + id, { boxes, lines: x.need.map(([a, b]) => ({ from: names.indexOf(a) + 1, to: names.indexOf(b) + 1, label: "" })) });
           SD.show();
         },

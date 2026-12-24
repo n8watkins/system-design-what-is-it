@@ -54,7 +54,7 @@
       max: model.base.max,
       step: model.base.step || 1,
       value: base,
-      show: (v) => SD.num(v),
+      show: (v) => SD.num(v, v < 10 ? 2 : 0),
       onchange: (v) => {
         base = v;
         raised.clear();

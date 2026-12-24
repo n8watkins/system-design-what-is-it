@@ -18,7 +18,11 @@ const SD = load();
 let bad = 0;
 let count = 0;
 for (const [id, lesson] of Object.entries(SD.lessons)) {
-  for (const [name, url] of lesson.why.sources) {
+  if (!lesson.why) {
+    bad++;
+    console.log(`✗ ${id} isn't finished: it has no sources yet`);
+  }
+  for (const [name, url] of lesson.why?.sources || []) {
     count++;
     if (!known(url)) {
       bad++;

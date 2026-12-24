@@ -12,7 +12,9 @@
     let chosen = null; // { box } or { line }
     let joining = null; // the box an arrow is being drawn from
     let width = 640;
+    let made = value?.w || 0; // how wide the board was when this was drawn
     let count = boxes.reduce((n, b) => Math.max(n, b.id), 0);
+    for (const b of boxes) height = Math.max(height, b.y + H / 2 + 22);
 
     const svg = s("svg", { height, role: "group", "aria-label": "Your whiteboard" });
     const surface = h("div.wb-surface", null, svg);
@@ -23,13 +25,19 @@
     const form = h("form.wb-form", { onsubmit: (e) => (e.preventDefault(), field.value.trim() && put(field.value.trim()), (field.value = "")) }, field, h("button", { type: "submit" }, "Add"));
     const el = h("div.wb.stack-gap", null, chips, form, h("div.wb-tools", null, bar, note), surface);
 
-    const save = () => onchange?.({ boxes, lines });
+    const save = () => ((made = boxes.length ? width : 0), onchange?.({ boxes, lines, w: made }));
     const px = (b) => [Math.max(W / 2 + 2, Math.min(width - W / 2 - 2, b.x * width)), Math.max(H / 2 + 2, Math.min(height - H / 2 - 2, b.y))];
 
+    /** The first free spot, row by row. When there's none left, the board gets taller. */
     function put(name) {
-      const across = Math.max(1, Math.floor(width / (W + 36)));
-      const n = boxes.length;
-      boxes.push({ id: ++count, name, x: ((n % across) + 0.5) / across, y: 48 + Math.floor(n / across) * 92 });
+      const across = Math.max(1, Math.floor(width / (W + (width < 480 ? 12 : 36))));
+      const spot = (n) => [((n % across) + 0.5) / across, 48 + Math.floor(n / across) * 92];
+      const taken = ([x, y]) => boxes.some((b) => Math.abs(px(b)[0] - x * width) < W + 6 && Math.abs(px(b)[1] - y) < H + 6);
+      let n = 0;
+      while (taken(spot(n))) n++;
+      const [x, y] = spot(n);
+      height = Math.max(height, y + H / 2 + 22);
+      boxes.push({ id: ++count, name, x, y });
       chosen = { box: count };
       joining = null;
       draw();
@@ -57,8 +65,11 @@
     }
 
     function draw() {
-      width = surface.clientWidth || 640;
+      // On a narrower screen than it was drawn on, the board scrolls sideways, so boxes don't pile up.
+      width = Math.max(surface.clientWidth || 640, boxes.length ? made : 0);
       svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.setAttribute("height", height);
+      svg.style.width = width + "px";
       const find = Object.fromEntries(boxes.map((b) => [b.id, b]));
       const out = [];
       lines.forEach((l, i) => {
@@ -210,12 +221,13 @@
         draw();
       }
     });
-    new ResizeObserver(() => surface.clientWidth !== width && draw()).observe(surface);
+    let seen = 0;
+    new ResizeObserver(() => surface.clientWidth !== seen && ((seen = surface.clientWidth), draw())).observe(surface);
     draw();
     return {
       el,
       get value() {
-        return { boxes, lines };
+        return { boxes, lines, w: made };
       },
       /** The drawing in words, for checking and for Claude. */
       describe() {

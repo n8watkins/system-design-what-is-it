@@ -211,6 +211,50 @@ const journeys = {
     await it.open("interview-uptime", { mode: "not_granted" });
   },
 
+  async "the interview, by the script"(it) {
+    const page = await it.open("interview-uptime", { mode: "none" });
+    await button(page, "Start the clock").click();
+    const script = await page.evaluate(() => SD.interviews.uptime.script);
+    for (let i = 0; i <= script.length; i++) await say(page, ".room");
+    const heard = await page.locator(".talk .turn.them").allInnerTexts();
+    it.ok("every question once, in order, then a last word", heard.length === script.length + 2 && script.every((q, i) => heard[i + 1].includes(q)) && /everything I wanted to ask/.test(heard.at(-1)), `${heard.length} turns, the last: ${heard.at(-1)}`);
+    await say(page, ".room");
+    it.ok("after that it only says to finish", (await page.locator(".talk .turn.them").count()) === heard.length && /That was the last question/.test(await page.innerText(".room")));
+    await button(page, "Finish and get marked").click();
+    await tick(page, "#main", 2);
+    await button(page, "See my marks").click();
+    it.ok("the fix names the point that was missed", /Work on \w+.* The first point you missed was: "[A-Z]/.test(await page.innerText("#main")));
+  },
+
+  async "a crowded whiteboard"(it) {
+    const apart = (page) =>
+      page.evaluate(() => {
+        const all = [...document.querySelectorAll(".wb-box rect")].map((r) => r.getBoundingClientRect());
+        const board = document.querySelector(".wb-surface svg").getBoundingClientRect();
+        const hit = all.flatMap((a, i) => all.slice(i + 1).filter((b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1));
+        return { boxes: all.length, hit: hit.length, out: all.filter((a) => a.left < board.left || a.right > board.right || a.bottom > board.bottom).length, wide: document.documentElement.scrollWidth > innerWidth };
+      });
+    const fill = async (id, device) => {
+      const page = await it.open(id, { device });
+      await button(page, "Start the clock").click();
+      const chips = page.locator(".wb-chips button");
+      for (let i = 0; i < (await chips.count()); i++) await chips.nth(i).click();
+      return page;
+    };
+    const clean = (s) => s.boxes >= 11 && !s.hit && !s.out && !s.wide;
+    const phone = { viewport: { width: 360, height: 760 }, hasTouch: true, isMobile: true };
+    const small = await fill("interview-email", phone);
+    const first = await apart(small);
+    it.ok("every part fits on a phone, none on top of another", clean(first), JSON.stringify(first));
+    await it.shot(small, "phone");
+    await fill("interview-uptime");
+    await until(() => it.account["interview-uptime"]?.board?.boxes.length === 11);
+    const later = await it.open("interview-uptime", { device: phone, slow: 100 });
+    const second = await apart(later);
+    it.ok("a drawing from a wide screen keeps its shape on a phone", clean(second), JSON.stringify(second));
+    await it.shot(later, "from-a-desktop");
+  },
+
   async "recall, the days after a lesson"(it) {
     let page = await it.open("start");
     const total = await page.evaluate(({ d, cards }) => {
@@ -239,7 +283,8 @@ const journeys = {
     }
     it.ok("it counts what was right first time", (await page.innerText("#main")).includes(`${total - 1} of ${total} right first time`), await page.innerText("#main h1"));
     await it.shot(page, "score");
-    await until(() => Object.keys(it.account.recall.cards).length === total);
+    const cards = JSON.stringify(await page.evaluate(() => SD.store.get("recall").cards));
+    await until(() => JSON.stringify(it.account.recall.cards) === cards);
     // The three asked in the lesson have now been right on a later day too, so they wait three days.
     page = await it.open("recall", { day: 2 });
     const due = await page.evaluate(() => SD.recall.due().map((c) => c.id));

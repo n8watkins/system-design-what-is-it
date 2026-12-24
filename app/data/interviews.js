@@ -22,8 +22,8 @@ SD.interviews = {
     ],
     parts: ["Client apps", "API", "Queue", "Workers", "Database", "Email provider", "Webhook receiver", "Suppression list", "Rate limiter", "Cache", "Alerts", "Dead letter queue"],
     script: [
-      "Before you draw anything, what do you need to know from me? Assume I'll say about 2 million emails a day, with a burst at nine in the morning.",
-      "Let's put numbers on it. How many emails a second is that on average, and at the peak? The provider takes 500 a second. What does that mean for the design?",
+      "Before you draw anything, what do you need to know from me? Ask me, and say what you'd guess if I couldn't tell you.",
+      "Say it's 2 million emails a day, with a burst at nine in the morning, and the provider takes 500 a second. Put numbers on it. What do they mean for the design?",
       "Draw the main parts for me, and follow one sign-in link from the app to the inbox.",
       "The digest burst arrives at nine and someone asks for a sign-in link at one minute past. What happens to it?",
       "An app calls you, you send the email, and your reply gets lost. The app calls again. Walk me through exactly what happens.",
@@ -103,8 +103,8 @@ SD.interviews = {
     ],
     parts: ["Scheduler", "Queue", "Checkers", "Checkers in another region", "Database", "Results store", "Alerter", "Email and SMS", "Dashboard", "Cache", "Watcher of the watcher"],
     script: [
-      "What would you want to settle with me first? Assume a hundred thousand sites, checked every minute.",
-      "How many checks a second is that? A slow site can take ten seconds to fail. So how many checks are in the air at once?",
+      "What would you want to settle with me first? Ask me, and say what you'd guess if I couldn't tell you.",
+      "Say each site is checked once a minute, and a slow one can take ten seconds to fail. Put numbers on it. How many checks are in the air at once?",
       "Draw it. Then follow one check from the schedule to a saved result.",
       "What decides that it's time to check a site, and what happens if that part dies?",
       "A site fails one check. What do you do next, and when does a person hear about it?",

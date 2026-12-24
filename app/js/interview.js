@@ -20,6 +20,9 @@
     ["communication", "Communication", "Led the conversation, clearly and in order"],
   ];
   const TOTAL = PHASES.reduce((n, p) => n + p[2], 0) * 60;
+  // The scripted question that each part starts with.
+  const FIRST = [0, 1, 2, 3, 8, 9];
+  const OVER = "That's everything I wanted to ask. Finish when you're ready.";
   const phaseAt = (secs) => {
     let left = secs;
     for (let i = 0; i < PHASES.length; i++) {
@@ -149,7 +152,6 @@ How to behave:
       const x = open(raw);
       const turns = [...(doc().turns || [])];
       let used = doc().used || 0;
-      let stepNo = turns.filter((t) => t.who === "them").length;
       let busy = false;
       let ended = false;
       const talk = h("div.talk", { "aria-live": "polite" });
@@ -212,13 +214,12 @@ How to behave:
             if (e?.code !== "not_granted") note.textContent = SD.coach.copy(e).replace("Mark yourself for now", "The script takes over for now");
           }
         }
-        const next = x.script[Math.min(stepNo, x.script.length) - 1];
-        if (next) {
-          put("them", next);
-          say(next);
-        } else {
-          put("them", "That's everything I wanted to ask. Finish when you're ready.");
-        }
+        if (turns.some((t) => t.text === OVER)) return void (note.textContent = "That was the last question. Finish to get your marks.");
+        // One question after another. If Claude was asking until now, start where the clock is.
+        const asked = Math.max(-1, ...turns.map((t) => (t.who === "them" ? x.script.indexOf(t.text) : -1)));
+        const next = x.script[asked < 0 && turns.length > 2 ? FIRST[phaseAt(used)] : asked + 1] || OVER;
+        put("them", next);
+        say(next);
       }
       async function answer() {
         const text = box.field.value.trim();
@@ -229,7 +230,6 @@ How to behave:
         box.field.value = "";
         SD.undraft(box.field);
         await question();
-        stepNo++;
         busy = send.disabled = false;
         if (matchMedia("(min-width: 900px)").matches) box.field.focus({ preventScroll: true });
       }
@@ -295,7 +295,7 @@ Reply with only JSON: {${CRITERIA.map(([c]) => `"${c}": {"score": 1, "why": "one
                     const scores = Object.fromEntries(CRITERIA.map(([c]) => [c, { score: 1 + Math.round((4 * (got[c] || []).filter(Boolean).length) / Math.max(1, (x.strong[c] || []).length)), why: "" }]));
                     const low = CRITERIA.reduce((a, b) => (scores[b[0]].score < scores[a[0]].score ? b : a));
                     const miss = (x.strong[low[0]] || []).find((_, i) => !got[low[0]]?.[i]);
-                    save({ scores, best: "", fix: miss ? `${low[1]} was the weakest part. Next time: ${miss.charAt(0).toLowerCase()}${miss.slice(1)}.` : "You made every point. Next time, do it in less time.", by: "self" });
+                    save({ scores, best: "", fix: miss ? `Work on ${low[1].toLowerCase()}. The first point you missed was: "${miss}."` : "You made every point. Next time, do it in less time.", by: "self" });
                   },
                 },
                 "See my marks",
@@ -318,7 +318,6 @@ Reply with only JSON: {${CRITERIA.map(([c]) => `"${c}": {"score": 1, "why": "one
       );
       if (!turns.length) put("them", x.opening);
       else turns.forEach((t) => talk.append(bubble(t)));
-      stepNo = turns.filter((t) => t.who === "them").length;
       if (!SD.coach.ready) note.textContent = "The interviewer follows a script until Claude is ready.";
       SD.coach.onready(() => SD.coach.ready && note.textContent.startsWith("The interviewer follows") && (note.textContent = ""));
       tick();

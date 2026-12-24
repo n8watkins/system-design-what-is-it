@@ -424,6 +424,8 @@
     const out = spec.readouts && SD.readouts(spec.readouts);
     const scope = spec.scope && SD.scope(spec.scope.series, spec.scope);
     const status = h("p.status", { role: "status" });
+    let room = 0;
+    let tallest = 0;
     const controls = h("div.controls");
     const side = h("div");
     const desk = h("div.rig-desk", null, controls, side);
@@ -439,6 +441,10 @@
         if (status.dataset.text === text) return;
         status.dataset.text = text;
         SD.swap(status, SD.rich(text));
+        // The controls sit under this line. It may grow, but it never shrinks back, so they don't jump about.
+        if (status.clientWidth !== room) (room = status.clientWidth), (tallest = 0);
+        tallest = Math.max(tallest, status.scrollHeight);
+        status.style.minHeight = tallest ? tallest + "px" : "";
       },
       /** A small table on a dark plate, for what a database holds. Returns (rows) => {}. */
       table(heads, caption) {
