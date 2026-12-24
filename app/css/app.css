@@ -112,6 +112,7 @@ label.field { display: grid; gap: 6px; font-weight: 600; font-family: var(--disp
 .lamp.on { background: var(--lamp); box-shadow: 0 0 0 4px color-mix(in srgb, var(--lamp) 50%, transparent); }
 .lamp.half { background: linear-gradient(90deg, var(--lamp) 50%, transparent 50%); }
 .lamp.warn { background: var(--amber); }
+.lamp.part { background: linear-gradient(90deg, var(--amber) 50%, transparent 50%); }
 .lamp.bad { background: var(--fault); }
 
 /* ---------- the live board ---------- */
@@ -405,12 +406,31 @@ table.rows tr.bad td { color: #ff8d7c; }
 .idea { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 10px 44px; padding: 24px 0; border-top: 2px solid var(--rule); }
 .idea header :is(h2, h3) { font-size: 21px; line-height: 1.2; }
 .idea header p { margin: 6px 0 8px; font-size: 16px; }
-.idea ul { list-style: none; padding: 0; margin: 0; }
-.idea li { display: grid; grid-template-columns: 17px minmax(0, 1fr); gap: 14px; }
-.idea li + li { margin-top: 18px; }
-.idea li .lamp { margin-top: 4px; }
-.idea li p { margin-bottom: 2px; }
-.idea .fixes li { display: block; max-width: 68ch; }
+.inside ul { list-style: none; padding: 0; margin: 18px 0 0; }
+.inside li { display: grid; grid-template-columns: 17px minmax(0, 1fr); gap: 14px; }
+.inside li + li { margin-top: 18px; }
+.inside li .lamp { margin-top: 4px; }
+.inside li p { margin-bottom: 2px; }
+.inside .fixes li { display: block; }
+
+/* One row for each idea, one column for each project, one lamp for each place. */
+.key { display: flex; flex-wrap: wrap; gap: 8px 26px; align-items: center; }
+.key > p { margin: 0 auto 0 0; }
+.key > span { display: inline-flex; gap: 11px; align-items: center; }
+.place { max-width: none; border-top: 2px solid var(--rule); }
+.place > summary { padding: 13px 0; }
+.across { display: inline-grid; grid-template-columns: minmax(0, 270px) repeat(var(--columns), minmax(0, 1fr)); gap: 6px 14px; align-items: center; width: calc(100% - 26px); vertical-align: middle; }
+.cell { display: flex; flex-wrap: wrap; gap: 9px; }
+.heads { position: sticky; top: 60px; z-index: 2; width: 100%; padding: 12px 7px 12px 19px; background: var(--sheet); font: 600 16px/1.2 var(--display); }
+.inside { max-width: 800px; padding: 2px 0 30px 19px; }
+/* No room for a column each: the lamps follow the name. */
+@media (max-width: 1060px) {
+  .across { display: inline-flex; flex-wrap: wrap; gap: 9px; }
+  .across.heads { display: none; }
+  .across .what { flex: 1 1 250px; }
+  .cell:empty { display: none; }
+}
+@media (max-width: 620px) { .across .what { flex-basis: 100%; } }
 
 .find { max-width: 420px; }
 

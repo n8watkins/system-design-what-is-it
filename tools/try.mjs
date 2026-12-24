@@ -14,7 +14,9 @@ import { quote } from "./excerpts.mjs";
 const args = process.argv.slice(2);
 const option = (name, or) => (args.includes("--" + name) ? args[args.indexOf("--" + name) + 1] : or);
 const id = args[0];
-const projects = option("projects", "/home/user/n8watkins");
+// The projects are checked out next to this repository, or in one folder next to it.
+const beside = join(APP, "..", "..");
+const projects = option("projects", existsSync(join(beside, "mailroom")) ? beside : join(beside, "n8watkins"));
 const shots = option("shots", "");
 const only = option("only", "");
 const part = (name) => !only || only === name;

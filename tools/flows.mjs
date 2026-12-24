@@ -294,6 +294,27 @@ const journeys = {
     it.ok("the score shows on the interviews page", /Last time: 3 of 5 points/.test(await page.innerText("#main")));
   },
 
+  async "finding an idea in your projects"(it) {
+    const page = await it.open("map");
+    const want = await page.evaluate(() => ({ ideas: SD.map.ideas.length, places: SD.map.ideas.flatMap((i) => i.entries).length, mailroom: SD.map.ideas.flatMap((i) => i.entries).filter((e) => e.at.startsWith("mailroom:")).length }));
+    const shown = () => page.evaluate(() => ({ rows: document.querySelectorAll(".atlas .place").length, open: document.querySelectorAll(".atlas .place[open]").length, lamps: document.querySelectorAll(".atlas .cell .lamp").length }));
+    let now = await shown();
+    it.ok("a row for each idea and a lamp for each place", now.rows === want.ideas && now.lamps === want.places && now.open === 0, JSON.stringify(now));
+    await page.locator(".atlas summary").first().focus();
+    await page.keyboard.press("Enter");
+    it.ok("a row opens from the keyboard", (await shown()).open === 1);
+    const links = await page.locator(".atlas .place[open] a[target]").evaluateAll((all) => all.map((a) => a.href));
+    it.ok("each place links to its lines", links.length && links.every((l) => /^https:\/\/github\.com\/n8watkins\/[\w-]+\/blob\/[0-9a-f]{40}\/.+#L\d+-L\d+$/.test(l)), links[0]);
+    await page.selectOption("#which-project", "mailroom");
+    now = await shown();
+    it.ok("one project on its own", now.lamps === want.mailroom, JSON.stringify(now));
+    await page.selectOption("#which-project", "");
+    await button(page, "Skips it").click();
+    now = await shown();
+    it.ok("a short list comes opened", now.lamps > 0 && now.open === now.rows, JSON.stringify(now));
+    await it.shot(page, "skips");
+  },
+
   async "picking a line of code by touch"(it) {
     const page = await it.open("start", { mode: "none", device: devices["Pixel 7"] });
     await page.evaluate((d) => (SD.store.set("lesson-idempotency", d), (location.hash = "lesson-idempotency")), { step: 4, guess: DONE.guess });

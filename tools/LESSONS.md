@@ -84,7 +84,7 @@ Order them so that each teaches the next: break it, fix it, then find what the f
 - `words` is two to five terms an interviewer will use.
 - `gave` is the price: what this idea costs, and when it's the wrong choice.
 - `line` is what to say in an interview, in two to four sentences, in the first person.
-- `sources` are the pages you checked it against. Only link pages that are in `facts.md`.
+- `sources` are the pages you checked it against. Only link pages that are in `facts/`. `node tools/sources.mjs` checks that.
 
 ### `code`
 
@@ -132,7 +132,7 @@ Two or three "point at the line" questions.
 ```
 
 - `right` is the part that gives out first by the arithmetic, somewhere between 1× and 100×. The tool checks it.
-- Product limits come from `facts.md` and nowhere else. Anything you assumed goes in `notes`.
+- Product limits come from `facts/` and nowhere else. Anything you assumed goes in `notes`.
 - `next` is what you'd change, in order, with the reason.
 
 ### `recall`

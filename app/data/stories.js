@@ -15,7 +15,7 @@ SD.stories = {
       "What breaks first as it grows, with a number, or what you'd change.",
     ],
     model: [
-      "mailroom is a service that eleven of my apps call when they need to send an email, such as a sign-in link or an alert. They share one sending account, so they share its limits and its reputation. One app with a bug could use up everyone's email, or get the whole account blocked. That was the hard part.",
+      "mailroom is a service that my apps call when they need to send an email, such as a sign-in link or an alert. Eleven of them are set up on it. They share one sending account, so they share its limits and its reputation. One app with a bug could use up everyone's email, or get the whole account blocked. That was the hard part.",
       "So before each email, mailroom takes one from five counters: this address today, this app today, this app this month, all apps today, and all apps in the last 32 days. Each one is a single atomic statement in the database, so two requests can't both take the last place. The total is 2,500 in 32 days, and 300 of those are kept for sign-in links, because someone locked out is worse than a digest that arrives late.",
       "The price is time and dependence. Every send waits for several trips to the database, and if mailroom is down, no app can send. There's also a gap I accepted: if the provider takes an email and its answer gets lost, the retry sends it again.",
       "What breaks first is the monthly cap, not the code. At 40 emails a day, ordinary mail runs out at 1.7 times the traffic. The first thing I'd change is the dead-letter queue. Delivery reports that fail nine times end up there, and nothing reads it.",
