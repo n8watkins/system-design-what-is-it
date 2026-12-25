@@ -365,8 +365,8 @@ table.rows tr.bad td { color: #ff8d7c; }
 .wb-box.from text { fill: #0f211a; }
 .wb-box:focus-visible, .wb-line:focus-visible { outline: none; }
 .wb-line { cursor: pointer; }
-.wb-line .hit { stroke: transparent; stroke-width: 26; }
-.wb-line .ink { stroke: var(--flow); stroke-width: 4; }
+.wb-line .hit { fill: none; stroke: transparent; stroke-width: 26; }
+.wb-line .ink { fill: none; stroke: var(--flow); stroke-width: 4; }
 .wb-line .tip { fill: var(--flow); }
 .wb-line.on .ink, .wb-line:focus-visible .ink { stroke-width: 7; }
 .wb-line .linklabel { font: 500 14px/1 var(--display); fill: var(--ink); paint-order: stroke; stroke: var(--raised); stroke-width: 5px; }

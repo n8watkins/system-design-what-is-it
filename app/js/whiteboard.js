@@ -67,6 +67,31 @@
       const k = Math.min((W / 2 + pad) / (Math.abs(dx) || 0.001), (H / 2 + pad) / (Math.abs(dy) || 0.001));
       return [cx + dx * k, cy + dy * k];
     }
+    /** The way a line goes: straight, or round a box that stands in between. From p to q, bending towards via. */
+    function route(a, b, l) {
+      const others = boxes.filter((x) => x.id !== l.from && x.id !== l.to).map(px);
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const way = (d) => {
+        const via = [(a[0] + b[0]) / 2 - ((b[1] - a[1]) / len) * d, (a[1] + b[1]) / 2 + ((b[0] - a[0]) / len) * d];
+        return { via, p: edge(a, via), q: edge(b, via, 2) };
+      };
+      const free = ({ via, p, q }) => {
+        for (let i = 0; i <= 24; i++) {
+          const t = i / 24;
+          const [x, y] = [0, 1].map((k) => (1 - t) ** 2 * p[k] + 2 * t * (1 - t) * via[k] + t * t * q[k]);
+          if (x < 5 || y < 5 || x > width - 5 || y > height - 5) return false;
+          if (others.some(([ox, oy]) => Math.abs(x - ox) < W / 2 + 5 && Math.abs(y - oy) < H / 2 + 5)) return false;
+        }
+        return true;
+      };
+      const straight = way(0);
+      if (free(straight)) return straight;
+      for (let d = 30; d <= 260; d += 10) {
+        const round = [way(d), way(-d)].find(free);
+        if (round) return round;
+      }
+      return straight;
+    }
     function choose(what) {
       chosen = what;
       draw();
@@ -97,19 +122,19 @@
         const off = twin ? 9 : 0;
         const nx = (-(b[1] - a[1]) / len) * off;
         const ny = ((b[0] - a[0]) / len) * off;
-        const p = edge([a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny]);
-        const q = edge([b[0] + nx, b[1] + ny], [a[0] + nx, a[1] + ny], 2);
-        const ang = Math.atan2(q[1] - p[1], q[0] - p[0]);
+        const { via, p, q } = route([a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], l);
+        const ang = Math.atan2(q[1] - via[1], q[0] - via[0]);
+        const run = (short) => `M${p.join(" ")}Q${via.join(" ")} ${q[0] - short * Math.cos(ang)} ${q[1] - short * Math.sin(ang)}`;
         const tip = [q, [q[0] - 12 * Math.cos(ang - 0.42), q[1] - 12 * Math.sin(ang - 0.42)], [q[0] - 12 * Math.cos(ang + 0.42), q[1] - 12 * Math.sin(ang + 0.42)]];
         const on = chosen?.line === i;
         out.push(
           s(
             "g.wb-line" + (on ? ".on" : ""),
             { tabindex: 0, role: "button", "aria-label": `Line from ${title(l.from)} to ${title(l.to)}${l.label ? ", " + l.label : ""}`, onclick: () => choose({ line: i }), onkeydown: (e) => (e.key === "Enter" ? choose({ line: i }) : e.key === "Delete" && drop({ line: i })) },
-            s("line.hit", { x1: p[0], y1: p[1], x2: q[0], y2: q[1] }),
-            s("line.ink", { x1: p[0], y1: p[1], x2: q[0] - 8 * Math.cos(ang), y2: q[1] - 8 * Math.sin(ang) }),
+            s("path.hit", { d: run(0) }),
+            s("path.ink", { d: run(8) }),
             s("path.tip", { d: `M${tip.map((t) => t.join(" ")).join("L")}Z` }),
-            l.label ? s("text.linklabel", { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2 - 6, "text-anchor": "middle" }, l.label) : null,
+            l.label ? s("text.linklabel", { x: (p[0] + 2 * via[0] + q[0]) / 4, y: (p[1] + 2 * via[1] + q[1]) / 4 - 6, "text-anchor": "middle" }, l.label) : null,
           ),
         );
       });

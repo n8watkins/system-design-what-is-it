@@ -96,7 +96,7 @@ SD.map = {
       lesson: "timeouts",
       entries: [
         { at: "n8builds-admin:lib/overview.ts:224-233", how: "partly", note: "All 17 sources start at once, and each gets 6 seconds. The tiles appear together, so a slow one holds them all up, but never for longer than that. The frame around the page waits for a GitHub read with no limit." },
-        { at: "n8builds-admin:lib/cloudflare-usage.ts:293-307", how: "partly", note: "This call is cancelled after 10 seconds, so the work really stops. Most of the other calls have no limit of their own." },
+        { at: "n8builds-admin:lib/cloudflare-usage.ts:293-307", how: "partly", note: "This call is cancelled after 10 seconds, so the work really stops. But the front page gives it only 6, so it can run on for 4 more with nobody waiting. Most of the other calls have no limit of their own." },
         { at: "n8builds-admin:lib/overview.ts:166-174", how: "skips", note: "A repo that couldn't be read is counted as having no alerts, so \"nothing wrong\" and \"couldn't look\" give the same green tile. The same file gets it right for build minutes." },
         { at: "mailroom:src/events.ts:106-115", how: "skips", note: "It waits for the app's hook with no time limit, and handles one event after another. One slow app holds up everyone's delivery reports." },
       ],
@@ -178,7 +178,7 @@ SD.map = {
       means: "Saving something here and telling someone there, with a crash allowed in between.",
       entries: [
         { at: "open-ping:src/worker/checks/state.ts:424-434", how: "well", note: "The incident and its alerts are saved in one transaction, and sent later from there. A crash can't leave an outage that nobody gets told about. The usual name for this is an outbox. A queue would save the hand-written retries, but then the save and the message could come apart." },
-        { at: "comms-hub:worker/src/retention.ts:228-252", how: "well", note: "A deleted recording also has to go at the phone company. \"Removed here\" and \"delete it there\" are saved together, and the second is tried until it works." },
+        { at: "comms-hub:worker/src/retention.ts:228-252", how: "well", note: "A deleted recording also has to go at the phone company. \"Removed here\" and \"delete it there\" are saved together, and the second is tried up to 20 times, an hour apart." },
       ],
     },
     {
@@ -297,6 +297,9 @@ SD.map = {
     { at: "comms-hub:worker/src/push/notify.ts:127-132", title: "The second try never comes", note: "When every notification fails, the claim is given back for a retry. But the event was already answered as handled, so there won't be one." },
     { at: "comms-hub:worker/src/google/contacts.ts:290-292", title: "A new address can take the labels off the old ones", note: "It sends every old address back with its value only. The label, such as Work or Home, isn't sent along, so Google should drop it. This comes from reading the code, and it hasn't been tried." },
     { at: "comms-hub:worker/src/google/contactactions.ts:154-183", title: "A contact can be \"being saved\" forever", note: "The claim has no time limit. If the Worker stops in the middle, every later press gets the same answer." },
+    { at: "comms-hub:worker/src/voicemail.ts:210-216", title: "A voicemail's email can go out twice", note: "After any error it sends the email again. If the first one went out and only its answer got lost, you get it twice. The comment above says exactly once." },
+    { at: "comms-hub:worker/src/push/fcm.ts:156-162", title: "Two calls to Google have no time limit", note: "Asking for a token and sending the notification both wait for as long as Google takes." },
+    { at: "comms-hub:worker/src/retention.ts:290-318", title: "It stops trying to delete a recording, and nobody hears", note: "The phone company's copy is tried 20 times, an hour apart. After that the row stays in a table that no page shows, and the copy stays too." },
     { at: "comms-hub:worker/src/retention.ts:447-499", title: "Deleting someone doesn't reach the backups", note: "Up to 14 nightly copies keep the number, the transcript and the summary, while the app says it's all gone." },
     { at: "comms-hub:worker/src/events.ts:667-672", title: "A call's length depends on what arrives first", note: "A call starts at 10:00:00, is answered at 10:00:02 and ends at 10:01:00. If the hang-up comes in before the answer, the row says 60 seconds and not 58, and nothing corrects it." },
 
@@ -313,12 +316,13 @@ SD.map = {
     { at: "n8builds-admin:app/(dashboard)/waitlist/page.tsx:48-59", title: "Delete acts at once", note: "One wrong tap on a phone removes a person, with no question and no undo." },
     { at: "n8builds-admin:.github/workflows/deploy.yml:11-16", title: "A deploy doesn't wait for the tests", note: "Both start on the same push. Two changes that pass alone and break together go live." },
 
-    { at: "portfolio-rank:lib/tiers-store.mjs:652-675", title: "A rebuild can undo votes that arrive while it runs", note: "It replays every vote, then writes the ratings. A vote that lands in between moves two ratings, and the rebuild puts the older numbers back." },
+    { at: "portfolio-rank:lib/tiers-store.mjs:652-675", title: "A rebuild can undo votes that arrive while it runs", note: "It replays every vote, then writes the ratings. A vote that lands in between moves two ratings, and the rebuild puts the older numbers back. The other rebuild, in lib/elo-rebuild.mjs, does the same, but it only runs when you start it by hand." },
     { at: "portfolio-rank:lib/tiers-db.mjs:459-510", title: "A vote during the daily run is marked as handled", note: "The run reads the marked sites, works, then clears every mark, also those that were set meanwhile. That site's stored letter stays old until its next vote." },
     { at: "portfolio-rank:app/api/rank/route.ts:327-341", title: "A saved vote can be shown as failed", note: "The vote is saved, and then a count is read. If that read fails, the page says the vote didn't go through. Trying again is refused, because that pair is used up." },
     { at: "portfolio-rank:pipeline/night-watch.mjs:57-101", title: "If the timers stop, nobody is told", note: "The watch runs in the same Worker, on the same kind of timer, as the job it watches. Something outside should expect to hear from it." },
     { at: "portfolio-rank:scripts/lib/snapshot.mjs:76-85", title: "The backup isn't from one moment", note: "The tables are read one after another, and the votes come last. So after a restore, the list of votes can hold one that the ratings never counted." },
     { at: "portfolio-rank:scripts/lib/snapshot.mjs:31-31", title: "The backup skips results that take a week to get back", note: "The cache table is left out, and it also holds the speed tests and share cards behind 55 of a site's 100 starting points. Rebuild the ranking right after a restore, and many sites change place." },
+    { at: "portfolio-rank:components/home/HomeCards.tsx:17-24", title: "\"Today\" can mean yesterday", note: "The home page works these words out when it's built, and an old copy of the page can be shown for up to a day after it runs out. Keep the date in the copy, and work out the words when it's shown." },
     { at: "portfolio-rank:lib/cache-lease.mjs:19-22", title: "A lease can be given back by the wrong worker", note: "It's deleted without checking who holds it. Today one daily job measures each site, so it does no harm yet." },
     { at: "portfolio-rank:lib/admin/limits.mjs:56-56", title: "The limits page and the email limit disagree", note: "The page shows a smaller cap than the code uses. On a busy day it says the cap is passed while email still goes out." },
     { at: "portfolio-rank:lib/tiers-db.mjs:67-71", title: "One index does another one's work", note: "Both start with member and then rating, so the longer one can answer everything the shorter one can. Every vote pays to keep them both." },

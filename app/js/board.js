@@ -233,8 +233,8 @@
         }
         if (!same && n.w) (tall(n) && n.h === BOX ? layout() : write(n));
       },
-      /** Change how a line looks: "", "thin", "off" or "bad"; and its label. */
-      line(id, kind, label) {
+      /** Change how a line looks: "", "thin", "off" or "bad"; and its label, with a short one for phones. */
+      line(id, kind, label, smallLabel) {
         const l = links[id];
         if (!l) throw new Error(`No line called ${id}`);
         if (kind !== undefined && l.now !== kind) {
@@ -244,7 +244,7 @@
         }
         if (label !== undefined && l.labelEl && l.label !== label) {
           l.label = label;
-          l.smallLabel = undefined;
+          l.smallLabel = smallLabel;
           route(l);
         }
       },
@@ -342,6 +342,7 @@
             });
             const box = l.labelEl && l.labelEl.textContent && l.labelEl.style.display !== "none" && l.labelEl.getBBox();
             if (box && hit(n, [box.x, box.y], [box.x + box.width, box.y + box.height])) out.push(`the label of ${l.id} is covered by ${n.id}`);
+            if (box && (box.x < -1 || box.x + box.width > el.clientWidth + 1)) out.push(`the label of ${l.id} runs off the board. Try labelSide, or a shorter smallLabel`);
           }
           if (l.labelEl?.textContent && l.labelEl.style.display === "none") out.push(`the label "${l.labelEl.textContent}" doesn't fit on line ${l.id}. Give the line a shorter smallLabel`);
           if (l.points.some(([x, y]) => x < -1 || y < -1 || x > el.clientWidth + 1)) out.push(`line ${l.id} leaves the board`);
@@ -461,9 +462,9 @@
         draw([]);
         return draw;
       },
-      /** Adds a button to the desk. */
+      /** Adds a button to the desk. The main one sets something going, so it ends a pause. */
       button(label, onclick, go) {
-        const b = h("button" + (go ? ".go" : ""), { type: "button", onclick }, label);
+        const b = h("button" + (go ? ".go" : ""), { type: "button", onclick: go ? (e) => (hold(false), onclick(e)) : onclick }, label);
         controls.append(b);
         return b;
       },

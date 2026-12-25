@@ -14,8 +14,10 @@
     const random = SD.random(11);
 
     const use = (id, at = x) => (raised.has(id) ? Math.min(0.6, model.parts[id].use(base * at)) : model.parts[id].use(base * at));
+    const grows = model.base.grows || "the traffic"; // what the dial multiplies, in words
     const worst = () => parts.map(([id]) => [id, use(id)]).sort((a, b) => b[1] - a[1]);
-    const broken = () => worst().filter(([, u]) => u >= 1).map(([id]) => id);
+    /** What has given out, first things first. */
+    const broken = () => parts.map(([id]) => id).filter((id) => use(id) >= 1).sort((a, b) => limit(a) - limit(b));
     /** The multiple of today's traffic at which a part gives out. */
     const limit = (id) => {
       const f = model.parts[id].use;
@@ -33,6 +35,7 @@
     let dial;
     const rig = SD.rig({ label: `${model.name} under load`, board: model.board, bare }, (r) => {
       dial = SD.dial({
+        label: grows[0].toUpperCase() + grows.slice(1),
         caption: (v) => `**${v}×** is ${SD.num(base * v)} ${model.base.unit}`,
         onchange: (v) => turn(v),
       });
@@ -102,7 +105,7 @@
       if (first) {
         const p = model.parts[first];
         raise.textContent = p.fix;
-        rig.say(`**${p.name} gave out ${raised.size ? "next" : "first"}, at ${SD.times(limit(first))} the traffic.** ${p.broke}`);
+        rig.say(`**${p.name} gave out ${raised.size ? "next" : "first"}, at ${SD.times(limit(first))} ${grows}.** ${p.broke}`);
       } else {
         const next = parts.map(([id]) => id).filter((id) => !raised.has(id)).sort((a, b) => limit(a) - limit(b))[0];
         const [top, u] = worst()[0];
@@ -110,7 +113,7 @@
           raised.size
             ? next && limit(next) <= 1000
               ? `Holding. Next to give out: ${model.parts[next].name}, at ${SD.times(limit(next))}.`
-              : "Holding. Nothing left on this board gives out before 1,000 times the traffic."
+              : `Holding. Nothing left on this board gives out before 1,000 times ${grows}.`
             : x === 1 && base === model.base.value
               ? model.calm
               : `Holding. The busiest part is ${model.parts[top].name}, ${SD.num(u * 100)}% used.`,

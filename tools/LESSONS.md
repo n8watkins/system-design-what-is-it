@@ -132,6 +132,7 @@ Two or three "point at the line" questions.
 }
 ```
 
+- If the dial multiplies something else than traffic, say so in `base`, as in `grows: "the sites"`. The sentence then reads "gave out first, at 12× the sites".
 - `right` is the part that gives out first by the arithmetic, somewhere between 1× and 100×. The tool checks it.
 - Product limits come from `facts/` and nowhere else. Anything you assumed goes in `notes`.
 - `next` is what you'd change, in order, with the reason.
@@ -148,7 +149,7 @@ Wrong choices need hints here too.
 One of these. Use the kind that fits the idea.
 
 - `{ kind: "calc", q, unit, answer, low, high, hint, steps: [], point }`: a sum on paper. `low` and `high` say what counts as close enough. Without them it's within 10%.
-- `{ kind: "sketch", q, parts: [], need: [["App", "Queue", "why"]], hint, point }`: arrows they must draw on a whiteboard.
+- `{ kind: "sketch", q, parts: [], need: [["App", "Queue", "why"]], avoid: [["App", "Table", "why not"]], hint, point }`: arrows they must draw on a whiteboard. `avoid` is for the one or two arrows that would undo the lesson. Leave it out if there are none, because any other arrow is allowed.
 - `{ kind: "decide", q, facts: [], options: [{ text, reply }], best, points: [], model: [] }`: a decision to defend. The other options must be tempting, and each reply says what it costs.
 
 ### `say`

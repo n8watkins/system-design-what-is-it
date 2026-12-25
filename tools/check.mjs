@@ -145,6 +145,11 @@ export function check(SD, id, projects) {
       need(x.parts?.includes(a) && x.parts?.includes(b), `exercise.need: ${a} to ${b} uses a part that isn't in parts`);
       need(why, `exercise.need: ${a} to ${b} has no reason`);
     }
+    for (const [a, b, why] of x.avoid || []) {
+      need(x.parts?.includes(a) && x.parts?.includes(b), `exercise.avoid: ${a} to ${b} uses a part that isn't in parts`);
+      need(why, `exercise.avoid: ${a} to ${b} has no reason`);
+      need(!(x.need || []).some(([c, d]) => a === c && b === d), `exercise.avoid: ${a} to ${b} is needed too`);
+    }
     for (const k of ["hint", "point"]) need(x[k], `exercise.${k}: missing`);
   } else if (x.kind === "decide") {
     between(x.options, 2, 4, "exercise.options");

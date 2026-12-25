@@ -20,6 +20,10 @@ const projects = option("projects", existsSync(join(beside, "mailroom")) ? besid
 const shots = option("shots", "");
 const only = option("only", "");
 const part = (name) => !only || only === name;
+if (only && !["check", "draw", "play", "walk", "phone"].includes(only)) {
+  console.log(`--only takes check, draw, play, walk or phone, and not "${only}". Nothing was checked.`);
+  process.exit(2);
+}
 if (shots) mkdirSync(shots, { recursive: true });
 let failed = 0;
 const say = (name, problems, fine) => {

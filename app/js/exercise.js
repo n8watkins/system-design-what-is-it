@@ -54,7 +54,7 @@
       return el;
     },
 
-    /* { kind: "sketch", q, parts: [], need: [["App", "Queue", "why it matters"]], hint, point } */
+    /* { kind: "sketch", q, parts: [], need: [["App", "Queue", "why it matters"]], avoid: [["App", "Table", "why not"]], hint, point } */
     sketch(x, { saved, onanswer }) {
       const el = h("div.stack-gap");
       const say = h("div", { "aria-live": "polite" });
@@ -62,6 +62,7 @@
       const drawn = SD.store.get("board-" + x.id); // newer than the copy kept with the answer, when they drew on
       const wb = SD.whiteboard({ id: x.id, parts: x.parts, value: drawn.boxes ? drawn : saved?.board, onchange: (v) => SD.store.set("board-" + x.id, v) });
       const missing = () => x.need.filter(([a, b]) => !wb.has(a, b));
+      const wrong = () => (x.avoid || []).find(([a, b]) => wb.has(a, b));
       const worked = (r) => h("div.say", null, h("p", null, h("strong", null, r.ok ? "That's it, first time. " : "What it needs, and why:")), h("ul", null, x.need.map(([a, b, why]) => h("li", null, h("strong", null, `${a} to ${b}. `), rich(why)))), h("p", null, rich(x.point)));
       const finish = (r) => {
         row.remove();
@@ -77,9 +78,11 @@
             type: "button",
             onclick() {
               const gone = missing();
+              const bad = wrong();
               tries++;
-              if (!gone.length) return finish({ ok: tries === 1, tries, shown: false });
+              if (!gone.length && !bad) return finish({ ok: tries === 1, tries, shown: false });
               if (tries >= 3) return finish({ ok: false, tries, shown: true });
+              if (bad) return SD.swap(say, h("div.say.bad", null, h("p", null, h("strong", null, `Take away the arrow from ${bad[0]} to ${bad[1]}. `), rich(bad[2]))));
               SD.swap(say, h("div.say.bad", null, h("p", null, h("strong", null, gone.length === 1 ? "One arrow is missing. " : `${gone.length} arrows are missing. `), rich(tries === 1 ? x.hint : `Start with this one: what should ${gone[0][0]} point to?`))));
             },
           },

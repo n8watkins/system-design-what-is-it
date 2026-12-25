@@ -228,6 +228,22 @@ const finish = async (page) => {
   await button(page, /^Finish with \d+ minutes left/).click();
 };
 const turns = (page) => page.locator(".talk .turn").count();
+/** Runs in the page: which arrows on the whiteboard run through someone else's box, or off the board. */
+const astray = () => {
+  const boxes = [...document.querySelectorAll(".wb-box")].map((b) => [b.getAttribute("aria-label"), b.querySelector("rect").getBoundingClientRect()]);
+  const board = document.querySelector(".wb-surface").getBoundingClientRect();
+  return [...document.querySelectorAll(".wb-line")].flatMap((l) => {
+    const name = l.getAttribute("aria-label");
+    const ink = l.querySelector(".ink");
+    const m = ink.getScreenCTM();
+    const points = Array.from({ length: 41 }, (_, i) => ink.getPointAtLength((ink.getTotalLength() * i) / 40).matrixTransform(m));
+    const ends = name.replace(/^Line from /, "").split(" to ");
+    return [
+      ...boxes.filter(([n, r]) => !ends.includes(n) && points.some((p) => p.x > r.left && p.x < r.right && p.y > r.top && p.y < r.bottom)).map(([n]) => `${name} runs through ${n}`),
+      ...(points.some((p) => p.x < board.left + 3 || p.x > board.right - 3 || p.y < board.top + 3 || p.y > board.bottom - 3) ? [`${name} leaves the board`] : []),
+    ];
+  });
+};
 /** Ticks the first boxes on the page. Fails when there aren't that many. */
 const tick = async (page, scope, many) => {
   for (let i = 0; i < many; i++) await page.locator(scope + " input[type=checkbox]").nth(i).check();
@@ -733,6 +749,61 @@ const journeys = {
     it.ok("an interview without a word isn't marked", /Say something first/.test(await page.innerText(".room")) && (await turns(page)) === 1);
     await say(page, ".room");
     it.ok("and goes on when they speak", (await turns(page)) === 3, `${await turns(page)} turns`);
+  },
+
+  async "an arrow that shouldn't be there"(it) {
+    const page = await it.open("map");
+    await page.evaluate(() => {
+      const el = SD.exercise(
+        { id: "own", kind: "sketch", q: "?", parts: ["Shop", "Table", "News"], need: [["Shop", "Table", "It owns it."]], avoid: [["News", "Table", "That's sharing."]], hint: "Think.", point: "?" },
+        { onanswer: (r) => (window.answer = r) },
+      );
+      document.querySelector("#main").replaceChildren(el);
+    });
+    for (const part of ["Shop", "Table", "News"]) await page.locator(".wb-chips button", { hasText: part }).click();
+    const join = async (a, b) => {
+      await page.locator(`.wb-box[aria-label="${a}"]`).click();
+      await button(page, "Draw an arrow from it").click();
+      await page.locator(`.wb-box[aria-label="${b}"]`).click();
+    };
+    await join("Shop", "Table");
+    await join("News", "Table");
+    await button(page, "Check my sketch").click();
+    it.ok("the check says which one, and why", /Take away the arrow from News to Table\. That's sharing\./.test(await page.innerText("#main")), await page.innerText("#main .say"));
+    await button(page, "Remove").click();
+    await button(page, "Check my sketch").click();
+    it.ok("and is happy without it", await page.evaluate(() => window.answer?.shown === false && window.answer.tries === 2));
+
+    // Shop, Table and News stand in a row, so this arrow has to go round the one in the middle.
+    await join("Shop", "News");
+    const lost = await page.evaluate(astray);
+    it.ok("an arrow goes round a box in its way", !lost.length, lost.join("; "));
+    await it.shot(page, "sketch-arrow");
+
+    // The same in two narrow columns, where there's little room to go round.
+    const phone = await it.open("map", { device: { viewport: { width: 360, height: 760 } } });
+    await phone.evaluate(() => {
+      const names = ["App", "Queue", "Sender", "Main company", "Backup company", "Tester", "You"];
+      const boxes = names.map((name, i) => ({ id: i + 1, name, x: i % 2 ? 0.75 : 0.25, y: 50 + 110 * Math.floor(i / 2) }));
+      const lines = [[1, 2], [2, 3], [3, 4], [3, 5], [6, 4], [6, 3], [3, 7]].map(([from, to]) => ({ from, to, label: "" }));
+      document.querySelector("#main").replaceChildren(SD.whiteboard({ id: "narrow", value: { boxes, lines } }).el);
+    });
+    await phone.waitForTimeout(300);
+    const gone = await phone.evaluate(astray);
+    it.ok("and on a phone it stays on the board", !gone.length, gone.join("; "));
+    await it.shot(phone, "sketch-arrow-phone");
+  },
+
+  async "a paused simulation"(it) {
+    const page = await it.open("start");
+    await page.evaluate((d) => (SD.store.set("lesson-idempotency", { step: 2, guess: d.guess }), (location.hash = "lesson-idempotency")), DONE);
+    const text = () => page.locator(".rig .status").first().innerText();
+    await button(page, "Pause").click();
+    const main = page.locator(".rig .controls button.go").first();
+    await main.click();
+    it.ok("the main button sets it going again", (await button(page, "Pause").count()) === 1 && (await button(page, "Run").count()) === 0);
+    const first = await text();
+    it.ok("and it moves", await until(async () => (await text()) !== first), first);
   },
 
   async "telling a project's story"(it) {
