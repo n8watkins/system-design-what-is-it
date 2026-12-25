@@ -447,7 +447,7 @@
       model: {
         name: "open-ping",
         calm: "Nothing is close to its limit yet.",
-        base: { label: "Say you watch this many sites:", unit: "sites", value: 3, min: 1, max: 20, step: 1 },
+        base: { label: "Say you watch this many sites:", unit: "sites", grows: "the sites", value: 3, min: 1, max: 20, step: 1 },
         notes: "Assumes Cloudflare's free plan, checks that pass and take half a second each, and 750 rows written a day for each site, which is what open-ping's own test measured. The 6 minutes and the 300 calls are limits it sets itself.",
         board: {
           cols: 4,

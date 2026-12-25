@@ -15,6 +15,8 @@
 
     const use = (id, at = x) => (raised.has(id) ? Math.min(0.6, model.parts[id].use(base * at)) : model.parts[id].use(base * at));
     const grows = model.base.grows || "the traffic"; // what the dial multiplies, in words
+    /** A part's name in the middle of a sentence. */
+    const inside = (id) => model.parts[id].name.replace(/^(The|A|An|Your|One|Each) /, (w) => w.toLowerCase());
     const worst = () => parts.map(([id]) => [id, use(id)]).sort((a, b) => b[1] - a[1]);
     /** What has given out, first things first. */
     const broken = () => parts.map(([id]) => id).filter((id) => use(id) >= 1).sort((a, b) => limit(a) - limit(b));
@@ -112,11 +114,11 @@
         rig.say(
           raised.size
             ? next && limit(next) <= 1000
-              ? `Holding. Next to give out: ${model.parts[next].name}, at ${SD.times(limit(next))}.`
+              ? `Holding. Next to give out: ${inside(next)}, at ${SD.times(limit(next))}.`
               : `Holding. Nothing left on this board gives out before 1,000 times ${grows}.`
             : x === 1 && base === model.base.value
               ? model.calm
-              : `Holding. The busiest part is ${model.parts[top].name}, ${SD.num(u * 100)}% used.`,
+              : `Holding. The busiest part is ${inside(top)}, ${SD.num(u * 100)}% used.`,
         );
       }
     }

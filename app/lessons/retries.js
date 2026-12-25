@@ -476,7 +476,7 @@ SD.lessons.retries = {
     model: {
       name: "portfolio-rank",
       calm: "Nothing is close to its limit yet.",
-      base: { label: "Say this many new sites come in a night:", unit: "new sites a night", value: 4, min: 2, max: 20, step: 1 },
+      base: { label: "Say this many new sites come in a night:", unit: "new sites a night", grows: "the new sites", value: 4, min: 2, max: 20, step: 1 },
       notes: "Shows a night when 1 question in 10 gets a 503. Assumes that Google answers fast enough for 8 questions a minute, and that nothing else in the night needs a retry. In December 2026 the AI part of the run was paused.",
       board: {
         cols: 4,

@@ -161,6 +161,14 @@ Read from the pages themselves on 2026-12-24. Link only to these pages, and clai
   "one more request may be passed to the proxied server"
 - **NGINX proxy_cache_use_stale.** The NGINX docs give the default of proxy_cache_use_stale as off and say the updating parameter allows a stale cached response while it is being updated.  
   "the updating parameter permits using a stale cached response if it is currently being updated"
+- **NGINX proxy_next_upstream.** By default nginx tries the next server after an error or a timeout. A 500, 502, 503, 504 or 429 only counts as a failed attempt if it's listed, and a 403 or 404 never does. Read on 2026-12-25.  
+  "are considered unsuccessful attempts only if they are specified in the directive."
+- **NGINX and requests that change something.** A POST, LOCK or PATCH that has already been sent isn't passed on to the next server, unless `non_idempotent` is listed. Read on 2026-12-25.  
+  "are not passed to the next server if a request has been sent to an upstream server"
+
+## https://nginx.org/en/docs/http/ngx_http_upstream_module.html
+- **NGINX max_fails and fail_timeout.** One failed attempt within 10 seconds is enough, unless you change either number, and then the server is left out for those 10 seconds. What counts as failed is up to `proxy_next_upstream`. Read on 2026-12-25.  
+  "What is considered an unsuccessful attempt is defined by the"
 
 ## https://en.wikipedia.org/wiki/Token_bucket
 - **Token bucket mechanics.** The Wikipedia article says a token is added every 1/r seconds and the bucket holds at most b tokens.  

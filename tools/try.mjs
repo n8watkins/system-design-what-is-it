@@ -273,7 +273,7 @@ async function walk(width, theme, withPlay) {
     if (steps !== 8) problems.push(`after a reload, ${steps} of 8 steps are open`);
   } catch (e) {
     problems.push(`got stuck at ${at}: ${e.message.split("\n").slice(0, 4).join(" ")}`);
-    if (shots) await page.screenshot({ path: join(shots, `${id}-${tag}-stuck.png`) });
+    if (shots) await page.screenshot({ path: join(shots, `${id}-${tag}-stuck.png`) }).catch(() => {}); // the page may be too busy for a picture
   }
   return [...problems, ...page.wrong];
 }

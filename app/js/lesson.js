@@ -297,11 +297,13 @@
       const { strength } = SD.standing(id);
       const next = SD.next();
       const weak = strength !== null && strength < 0.6;
+      const back = SD.recall.all().filter((c) => c.lesson === id).map((c) => c.due).sort()[0];
+      const comes = back > SD.today() ? `Its first questions come back ${SD.recall.when(back)}.` : "Some of its questions are due today, under Recall.";
       return h(
         "div.ending.stack-gap",
         null,
         h("h2", null, "Lesson done"),
-        h("p", null, weak ? "This one is still shaky. That's useful to know now and not in the interview. Its questions come back tomorrow." : "Its questions come back tomorrow, then after 3 days, a week and longer, just before you'd forget them."),
+        h("p", null, weak ? `This one is still shaky. That's useful to know now and not in the interview. ${comes}` : `${comes} Each right answer then pushes a question further away, to just before you'd forget it.`),
         h("div.row", null, next ? h("a.button.go", { href: "#" + next.hash }, `${next.begun ? "Carry on" : "Next"}: ${next.title}`) : null, h("a.button", { href: "#start" }, "Back to the course")),
         h(
           "details.small",

@@ -13,7 +13,8 @@
   SD.standing = (id) => {
     const d = SD.store.get("lesson-" + id);
     // Its own recall questions count as they stand today, whichever lesson they were asked in.
-    const cards = (SD.lessons[id]?.recall || []).map((_, n) => SD.recall.card(`${id}:${n}`)).map((c) => (c ? c.right / c.seen : null));
+    // Two right answers on their days make up for an old miss.
+    const cards = (SD.lessons[id]?.recall || []).map((_, n) => SD.recall.card(`${id}:${n}`)).map((c) => (!c ? null : c.right === c.seen || c.box > 2 ? 1 : c.box > 1 ? 0.5 : 0));
     const marks = [...Object.values(d.code || {}).map(mark), mark(d.load), ...cards, mark(d.exercise)].filter((m) => m !== null);
     if (d.say?.got?.length) {
       const share = d.say.got.filter(Boolean).length / d.say.got.length;
@@ -108,9 +109,15 @@
         return recall.map((_, n) => {
           const id = `${lesson}:${n}`;
           const c = SD.recall.card(id);
-          return { id, lesson, box: c?.box || 0, due: c ? c.due : addDays(1, done) };
+          return { id, lesson, box: c?.box || 0, seen: c?.seen || 0, due: c ? c.due : addDays(1, done) };
         });
       });
+    },
+    /** When a card comes back, in words: "tomorrow", "on Friday". */
+    when(day) {
+      const d = new Date(day + "T12:00:00");
+      const days = Math.round((d - new Date(SD.today() + "T12:00:00")) / 864e5);
+      return days <= 0 ? "today" : days === 1 ? "tomorrow" : days < 7 ? "on " + d.toLocaleDateString("en-US", { weekday: "long" }) : "on " + d.toLocaleDateString("en-US", { month: "long", day: "numeric" });
     },
     /** The cards that are due today, the shakiest first. */
     due: (day = SD.today()) => SD.recall.all().filter((c) => c.due <= day).sort((a, b) => a.box - b.box),

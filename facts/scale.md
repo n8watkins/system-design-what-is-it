@@ -16,6 +16,25 @@ Read from the pages themselves on 2026-12-24. Link only to these pages, and clai
 - **Replication: read-your-writes on a standby.** Asynchronous replication leaves a short window where primary changes are not yet visible on the standby, and the documented fix is to wait on the standby for a primary LSN with WAIT FOR LSN.  
   "there is always a short window where changes on the primary may not yet be visible on the standby; the application issues the WAIT command to block further processing"
 
+## https://www.postgresql.org/docs/current/runtime-config-replication.html
+Read on 2026-12-25.
+- **Replication settings: waiting for any one copy.** `synchronous_standby_names` can be `ANY 1 (a, b)`, and then a commit waits until at least that many of the named copies have answered. When it's empty, commits don't wait for any copy.  
+  "The keyword `ANY`, coupled with num_sync, specifies a quorum-based synchronous replication"
+- **Replication settings: the defaults.** `max_wal_senders` is 10, `wal_sender_timeout` is 60 seconds, and `wal_keep_size` is 0, which keeps no extra log for a copy that's behind.  
+  "If `wal_keep_size` is zero (the default), the system doesn't keep any extra segments for standby purposes"
+
+## https://www.postgresql.org/docs/current/runtime-config-wal.html
+Read on 2026-12-25.
+- **Replication settings: synchronous_commit.** It's `on` by default. With named copies, a commit then waits until they have the record on their own disk.  
+  "Valid values are `remote_apply`, `on` (the default), `remote_write`, `local`, and `off`."
+- **Replication settings: wal_level.** The default is `replica`, which is enough for a copy that also answers reads.  
+  "The default value is `replica`, which writes enough data to support WAL archiving and replication"
+
+## https://docs.datastax.com/en/developer/nodejs-driver/4.8/api/module.types/
+Read on 2026-12-25.
+- **Cassandra from Node.js.** The driver's `types.consistencies` has a value for each level, `one` and `quorum` among them.  
+  "Returns the record with the most recent timestamp after a quorum of replicas has responded regardless of data center."
+
 ## https://www.postgresql.org/docs/current/hot-standby.html
 - **Hot standby: reads can be behind.** Data on a hot standby is eventually consistent with the primary, so the same query run on both may return different results.  
   "We say that data on the standby is eventually consistent with the primary. ... Running the same query nearly simultaneously on both primary and standby might therefore return differing results."

@@ -93,6 +93,7 @@ function standins([slow, cache, late]) {
         doc: (id) => ({
           id,
           async get() {
+            await wait(await window.standinAsk());
             const all = await look();
             if (!all) return fail("unavailable");
             return all.docs.find((d) => d.id === id) || { id, exists: false, metadata: all.metadata, data: () => undefined };
@@ -177,6 +178,7 @@ function learner(name) {
       page.mode = mode; // a journey can change it on the way
       page.db = "good"; // or an error code the database answers with. "unavailable" also stops the news from other devices
       page.think = 60; // how long Claude takes, in ms
+      page.ask = 0; // how long the database takes to say what one document holds, in ms
       pages.push(page);
       if (day) await page.clock.setFixedTime(new Date(Date.now() + day * 864e5));
       if (mode !== "none") {
@@ -189,6 +191,7 @@ function learner(name) {
         await page.exposeFunction("standinAll", () => (page.db === "unavailable" ? null : account));
         await page.exposeFunction("standinMode", () => page.mode);
         await page.exposeFunction("standinThink", () => page.think);
+        await page.exposeFunction("standinAsk", () => page.ask);
         await page.addInitScript(standins, [slow, cache, late]);
       }
       await page.goto(home + "#" + hash);
@@ -466,7 +469,7 @@ const journeys = {
     await button(page, "Start the clock").click();
     for (let i = 0; i < 3; i++) await say(page, ".room");
     await until(() => it.account["interview-email"]?.turns?.length === 7);
-    const other = await it.open("interview-email", { slow: 1500, wait: 100 });
+    const other = await it.open("interview-email", { slow: 4000, wait: 100 }); // long enough to press Start first, on a busy computer too
     await other.mouse.wheel(0, 200);
     await button(other, "Start the clock").click();
     it.ok("Start the clock goes on with it", await until(async () => (await turns(other)) === 7), `${await turns(other)} turns`);
@@ -699,6 +702,77 @@ const journeys = {
       return [...el.querySelectorAll(".wb-box")].map((b) => b.getAttribute("aria-label")).join();
     });
     it.ok("a sketch comes back the way they left it", names === "App,Queue,Newer", names);
+  },
+
+  async "a double click is one press"(it) {
+    const page = await it.open("check");
+    const at = () => page.innerText("#main h1");
+    await button(page, "Start").click();
+    await button(page, "I don't know").dblclick();
+    await page.waitForTimeout(80);
+    it.ok("the starting check goes on by one question", (await at()) === "Question 2 of 8", await at());
+    // An iPhone doesn't say that a tap is the second of two. These don't either.
+    const taps = (many, apart) =>
+      page.evaluate(async ([many, apart]) => {
+        const r = [...document.querySelectorAll("#main button")].find((b) => b.textContent === "I don't know").getBoundingClientRect();
+        const spot = { clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, bubbles: true, cancelable: true, detail: 1 };
+        for (let i = 0; i < many; i++) {
+          const el = document.elementFromPoint(spot.clientX, spot.clientY);
+          el.dispatchEvent(new PointerEvent("pointerdown", { ...spot, pointerType: "touch" }));
+          el.dispatchEvent(new MouseEvent("click", spot));
+          await new Promise((r) => setTimeout(r, apart));
+        }
+        return document.querySelector("#main h1").textContent;
+      }, [many, apart]);
+    await page.waitForTimeout(400);
+    it.ok("a double tap counts once too", (await taps(2, 60)) === "Question 3 of 8", await at());
+    await page.waitForTimeout(400);
+    it.ok("two taps that aren't a double one both count", (await taps(2, 500)) === "Question 5 of 8", await at());
+
+    await page.evaluate((d) => {
+      SD.store.set("lesson-idempotency", { ...d, cards: null });
+      location.hash = "recall";
+    }, DONE);
+    await button(page, "Show the choices").dblclick();
+    await page.waitForTimeout(80);
+    it.ok("Show the choices doesn't press one", (await page.locator("#main .choices button:enabled").count()) >= 3 && !(await page.locator("#main .choices .wrong, #main .choices .right").count()));
+
+    await page.evaluate(() => (location.hash = "interview-email"));
+    await button(page, "Start the clock").click();
+    await say(page, ".room");
+    await button(page, "Finish and get marked").dblclick();
+    await page.waitForTimeout(80);
+    it.ok("an interview still asks before it ends", (await button(page, /^Finish with \d+ minutes left/).count()) === 1 && !(await page.evaluate(() => SD.store.get("interview-email").ended)));
+    await page.locator(".wb-chips button").first().dblclick();
+    it.ok("on the whiteboard, pressing fast still counts", (await page.locator(".wb-box").count()) === 2, `${await page.locator(".wb-box").count()} boxes`);
+  },
+
+  async "leaving right after an answer"(it) {
+    const page = await it.open("start");
+    const hide = async (step) => {
+      await page.evaluate((step) => {
+        if (step) SD.store.set("lesson-idempotency", { step });
+        Object.defineProperty(document, "hidden", { value: true, configurable: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, step);
+      await page.waitForTimeout(250);
+      return it.account["lesson-idempotency"]?.step;
+    };
+    page.ask = 3000;
+    it.ok("the answer goes out at once", (await hide(5)) === 5, JSON.stringify(it.account));
+    await page.evaluate(() => SD.store.set("lesson-idempotency", { step: 6 }));
+    await page.waitForTimeout(1300); // now it's asking the account
+    it.ok("so does one that was on its way", (await hide()) === 6);
+    page.db = "unavailable";
+    page.ask = 0;
+    await until(async () => (await page.evaluate(() => SD.store.where())) === "account");
+    await page.evaluate(() => SD.store.set("lesson-idempotency", { step: 7 }));
+    await until(async () => (await page.evaluate(() => SD.store.where())) === "behind");
+    const t = Date.now() + 5000;
+    it.account["lesson-idempotency"] = { ...it.account["lesson-idempotency"], step: 8, t, at: { step: t } }; // from the phone, meanwhile
+    page.ask = 3000;
+    page.db = "good";
+    it.ok("one that failed before asks first, so it can't wipe out something newer", (await hide()) === 8);
   },
 
   async "turning the dial with a finger"(it) {

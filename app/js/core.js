@@ -117,6 +117,29 @@
     }
   };
 
+  /* ---------- a double click is one press ----------
+     Its second half would land on whatever the first half put there: the next question, or a
+     choice nobody has read yet. An iPhone doesn't count taps, so those go by time and place. */
+
+  const FAST = ".rig-desk, .wb, .dial"; // here, pressing fast is the point
+  let finger = false;
+  let before = { at: -1000 };
+  addEventListener("pointerdown", (e) => (finger = e.pointerType === "touch"), { capture: true, passive: true });
+  addEventListener(
+    "click",
+    (e) => {
+      if (!e.detail) return; // the keyboard
+      const now = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+      const again = e.detail > 1 || (finger && now.at - before.at < 350 && Math.hypot(now.x - before.x, now.y - before.y) < 24);
+      before = now;
+      const on = again && e.target.closest?.("button, a, summary, .line.can, .node.pickable");
+      if (!on || on.closest(FAST)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },
+    true,
+  );
+
   /* ---------- pages ---------- */
 
   const pages = {};

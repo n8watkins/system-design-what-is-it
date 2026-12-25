@@ -138,9 +138,9 @@
   });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) return tell("*"); // it may be the next day
-    // They may close the page right after an answer.
-    for (const [id, timer] of [...waiting]) clearTimeout(timer), push(id);
+    rush();
   });
+  addEventListener("pagehide", rush);
 
   /* ---------- the account ---------- */
 
@@ -163,6 +163,11 @@
   function moved() {
     if (place === (place = SD.store.where())) return;
     if (SD.shown) tell("*");
+  }
+  /** They may close the page right after an answer. Then there's no time to ask the account first,
+      as push() does. One that failed before can be days old, so that one does wait. */
+  function rush() {
+    if (heard) for (const id of new Set([...waiting.keys(), ...writing])) if (docs[id] && !misses.has(id) && !refused.has(id)) remote.doc(id).set(copy(docs[id])).catch(() => {});
   }
   async function push(id) {
     waiting.delete(id);

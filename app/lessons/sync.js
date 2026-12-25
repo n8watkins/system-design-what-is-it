@@ -560,7 +560,7 @@ SD.lessons.sync = {
     model: {
       name: "A sync that reads everything",
       calm: "Every round is done before the next one starts.",
-      base: { label: "Say this many people use it:", unit: "people", value: 10, min: 5, max: 50, step: 5 },
+      base: { label: "Say this many people use it:", unit: "people", grows: "the people", value: 10, min: 5, max: 50, step: 5 },
       notes: "Assumes 1,000 entries in each calendar, read 100 at a time, and two calendars for each person. A call takes a fifth of a second. One program does everyone in turn, and each person changes 10 entries a day. The last agreed copy of an entry takes 1 KB, in a 10 GB database. The million calls a day is made up, so look up the real limit of the calendar you use.",
       board: {
         cols: 3,

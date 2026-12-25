@@ -430,7 +430,7 @@
       model: {
         name: "open-ping",
         calm: "Few enough messages that you read every one.",
-        base: { label: "Say you watch this many sites:", unit: "sites", value: 3, min: 1, max: 10, step: 1 },
+        base: { label: "Say you watch this many sites:", unit: "sites", grows: "the sites", value: 3, min: 1, max: 10, step: 1 },
         notes: "Assumes one real outage a week for each site, with two messages, and a person who takes 5 messages a day seriously. That 5 is a guess, and yours may be different. A check takes half a second, and a site costs 750 rows a day. The limits are the ones of Cloudflare's free plan and of open-ping itself.",
         board: {
           cols: 4,

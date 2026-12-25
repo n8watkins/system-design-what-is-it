@@ -14,6 +14,8 @@ Read from the pages themselves on 2026-12-24. Use only these for product limits.
 - Free: 5 million rows read and 100,000 rows written a day, 5 GB. Paid: first 25 billion rows read a month, then $0.001 per million; first 50 million rows written a month, then $1.00 per million; first 5 GB, then $0.75 per GB-month.
 ## D1 read replication — https://developers.cloudflare.com/d1/best-practices/read-replication/
 - Exists; must be enabled per database. Sessions API gives "sequential consistency for all queries in a session". Without sessions "a read replica may be arbitrarily out of date". A bookmark carried into a session makes it "at least as up-to-date as the previous session that generated the given bookmark".
+## D1's own history — https://developers.cloudflare.com/d1/reference/time-travel/ (read 2026-12-25)
+- "You can restore a database to any minute within the last 7 days on the Workers Free plan or 30 days on the Workers Paid plan." It's always on and costs nothing extra. A restore "overwrites the database in place". The page doesn't say whether a deleted database can be brought back.
 ## Queues — https://developers.cloudflare.com/queues/platform/limits/
 - Message up to 128 KB; up to 100 retries (default 3); consumer batch up to 100 messages, wait up to 60 s; 5,000 messages a second per queue; backlog 25 GB; retention up to 14 days on paid (24 hours free); 250 concurrent consumer invocations; consumer run up to 15 minutes; delay up to 24 hours.
 - Pricing (…/queues/platform/pricing/): an operation is each 64 KB written, read or deleted, so a normal message is about 3. Free 10,000 a day; paid 1 million a month included, then $0.40 per million.

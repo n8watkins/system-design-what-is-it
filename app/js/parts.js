@@ -124,7 +124,9 @@
               role: "button",
               tabindex: 0,
               "data-no": no,
-              onclick: () => String(getSelection()) || pick(no), // marking text to read it isn't an answer
+              // Dragging over the code to read or copy it isn't an answer. What was marked before doesn't count.
+              onmousedown: (e) => e.button || getSelection().removeAllRanges(),
+              onclick: () => String(getSelection()) || pick(no),
               onkeydown: (e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();

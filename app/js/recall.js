@@ -1,11 +1,6 @@
 /* Practice: the questions that are due today. */
 {
   const { h } = SD;
-  const when = (day) => {
-    const d = new Date(day + "T12:00:00");
-    const days = Math.round((d - new Date(SD.today() + "T12:00:00")) / 864e5);
-    return days <= 0 ? "today" : days === 1 ? "tomorrow" : days < 7 ? "on " + d.toLocaleDateString("en-US", { weekday: "long" }) : "on " + d.toLocaleDateString("en-US", { month: "long", day: "numeric" });
-  };
 
   SD.page("recall", () => {
     const body = h("div.in.stack-gap");
@@ -49,10 +44,10 @@
           h("a.button.go", { href: "#start" }, "Go to the lessons"),
         );
       const next = cards.map((c) => c.due).sort()[0];
-      const weakest = cards.sort((a, b) => a.box - b.box).slice(0, 5);
+      const weakest = cards.sort((a, b) => a.box - b.box || a.seen - b.seen).slice(0, 5); // so it doesn't offer the same five every time
       SD.swap(body,
         h("h1", null, "Nothing is due"),
-        h("p", null, `The next question comes back ${when(next)}.`),
+        h("p", null, `The next question comes back ${SD.recall.when(next)}.`),
         h("button", { type: "button", onclick: () => run(weakest) }, "Practice your five shakiest anyway"),
         h("p.small.quiet", null, "A right answer before its day doesn't push a question further away. A wrong one brings it back tomorrow."),
       );

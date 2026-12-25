@@ -126,7 +126,7 @@
 
   /** One choice from a few, side by side. options: [[value, "label"], ...] */
   SD.segment = ({ label, options, value, onchange }) => {
-    const buttons = options.map(([v, text]) => h("button", { type: "button", "aria-pressed": String(v === value), onclick: () => api.set(v) }, text));
+    const buttons = options.map(([v, text]) => h("button", { type: "button", "aria-pressed": String(v === value), onclick: () => v === api.value || api.set(v) }, text));
     // On a phone the choices stack, unless they're short enough to share a row.
     const short = options.reduce((width, [, text]) => width + String(text).length * 8.6 + 26, 0) <= 290;
     const api = {
