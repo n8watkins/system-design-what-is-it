@@ -361,10 +361,10 @@ SD.lessons.failover = {
   why: {
     lead: "A backup helps only if you notice in time, switch once, and the backup can carry the load. Leaving and coming back are two decisions, and each needs a rule of its own.",
     body: [
-      "In the slow minute every text went out. Only some of the answers were late, and from outside, slow and dead look the same. So one late answer sent the app to the backup, and the backup sent the same code again. On the main route a key prevents that: an id that travels with the text, so that a repeat is noticed. The other company has never seen the key.",
+      "In the simulation's slow minute, every text goes out. Only some of the answers are late, and from outside, slow and dead look the same. So a rule that leaves after one late answer goes to the backup, and the backup sends the same code again. On the main route a key prevents that: an id that travels with the text, so that a repeat is noticed. The other company has never seen the key.",
       "Going back and forth is called **flapping**. Ten switches of 2 seconds cost a third of a minute. Going back later stops it, but then everyone waits for the small backup. Leaving later works better. A dead route gives you five failures in a row right away. A route that fails 1 time in 3 needs about 360 texts to get there by chance. For trouble that lasts longer than that, count a share, such as 30 of the last 100.",
-      "Going back needs a number as well. The route that was down came up twice before it stayed up. A service that has just got up can fall over again when the whole crowd returns. So ask for several good tests in a row, and then send a small part of the traffic first.",
-      "No rule made the backup bigger. Two codes came in each second and one went out, so the line grew for as long as the trouble lasted. Either the backup can carry the full load, or you decide today what goes first when it can't. A login code can't wait. A newsletter can.",
+      "Going back needs a number as well. In the simulation, the route that's down comes up twice before it stays up. A service that has just got up can fall over again when the whole crowd returns. So ask for several good tests in a row, and then send a small part of the traffic first.",
+      "No rule makes the backup bigger. Two codes come in each second and one goes out, so the line grows for as long as the trouble lasts. Either the backup can carry the full load, or you decide today what goes first when it can't. A login code can't wait. A newsletter can.",
       "Use the backup while all is well, too. A path that only runs on the worst day has bugs that nobody has met yet. Send a small share of the real traffic through it every day, and you know that it works.",
     ],
     draw: {
@@ -395,7 +395,7 @@ SD.lessons.failover = {
       ["Threshold", "How many failures, or how many good tests, it takes before you act."],
       ["Hysteresis", "Two different limits, one for each direction, so that small changes don't flip you back and forth. A thermostat works this way."],
     ],
-    gave: "You pay for a second company, and for testing it, on all the days when nothing is wrong. The rule has a price too. With five failures in a row, it took 7 seconds here to notice a dead route. An app that sends one text an hour would need all afternoon, so it needs tests of its own. And where a switch can lose data, as with a database, AWS advises caution with switching automatically. A false alarm costs you that data for nothing.",
+    gave: "You pay for a second company, and for testing it, on all the days when nothing is wrong. The rule has a price too. With five failures in a row, it takes 7 seconds in the simulation to notice a dead route. An app that sends one text an hour would need all afternoon, so it needs tests of its own. And where a switch can lose data, as with a database, AWS advises caution with switching automatically. A false alarm costs you that data for nothing.",
     line: "I leave after several failures in a row, because one slow answer doesn't mean the provider is down, and the request may have worked. I come back only after a run of good tests, and with a small share first. The backup has to carry the full load, or I've decided what waits. Some traffic goes through it every day, so I know it works.",
     sources: [
       ["Microsoft on health checks before a failover", "https://learn.microsoft.com/en-us/azure/architecture/patterns/health-endpoint-monitoring"],
@@ -415,7 +415,7 @@ SD.lessons.failover = {
         right: [165],
         hint: "How does the first company know that it has seen a text before? Does the second one know that too?",
         why: [
-          "Line 165 gives each text a key. comms-hub counts on the phone company to remember it for 24 hours, so asking again there is safe. A second company has never seen that key, and sends the text again. That's your slow minute.",
+          "Line 165 gives each text a key. comms-hub counts on the phone company to remember it for 24 hours, so asking again there is safe. A second company has never seen that key, and sends the text again. That's the simulation's slow minute.",
           "Line 171 is honest about a missing answer. After 10 seconds the text counts as **unknown**. comms-hub then tells you that it may or may not have gone out, and that you can try again with the same key.",
         ],
         verdict: "well",
@@ -429,7 +429,7 @@ SD.lessons.failover = {
         why: [
           "One good check, and line 126 forgets every failure before it. The count goes 1, 0, 1, 0, so the email never comes. Counting in a row can't see trouble that comes and goes.",
           "Count how many of the last 10 checks failed, and this night would show 5.",
-          "After an alert, one good check is also enough for the email that says it's healthy again. That's the rule from your flaky minute: back at the first good sign.",
+          "After an alert, one good check is also enough for the email that says it's healthy again. That's the rule the simulation starts with: back at the first good sign.",
         ],
         verdict: "partly",
         gave: "Two in a row means that one slow answer never wakes you. The price is up to 10 minutes before you hear of a real outage.",

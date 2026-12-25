@@ -77,7 +77,7 @@ SD.stories = {
     ],
     model: [
       "It's a private dashboard for everything I run. One page gathers numbers from GitHub, Google Analytics, Sentry, Cloudflare and my own apps, and puts what needs attention at the top.",
-      "The hard part is that it depends on about 17 sources, and any of them can be slow or down. Asked one after another, one bad source would hold up all the rest. So they all start at the same time, and each gets 6 seconds. The tiles appear together, so one slow source can hold the page up that long, but no longer. Then its own tile says it's slow. Most answers are also kept for 5 minutes. Once they're older than that, I still show the old one straight away and fetch a new one behind it.",
+      "The hard part is that it depends on about 17 sources, and any of them can be slow or down. Asked one after another, one bad source would hold up all the rest. So they all start at the same time, and each gets 6 seconds. The tiles appear together, so one slow source can hold the page up that long, but no longer. Then its own tile says it's slow. Most answers are also kept for 5 minutes. Once they're older than that, I still show the old one right away and fetch a new one behind it.",
       "The price is that a number can be old, and the tile doesn't say how old. If I open the page once a day, I may be looking at yesterday.",
       "What I'd fix first is a failed read that looks like good news. If GitHub doesn't answer, the security tile counts no open alerts and turns green. It should say that it doesn't know. A dashboard that's wrong when things break is worse than none.",
     ],

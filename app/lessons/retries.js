@@ -165,7 +165,7 @@ SD.lessons.retries = {
               if (time >= 15) {
                 reach("stuck");
                 told.stuck ||= tell(`**${Math.round(since())} seconds after the server came back, ${on ? `${waiting} phones are still out` : "nobody is in"}.** The fault is long over. The tries are the outage now. Change how the phones wait.`);
-              } else if (time >= 5) told.busy ||= tell("The server works flat out and lets nobody in. **All its time goes on saying no.**");
+              } else if (time >= 5) told.busy ||= tell("The server never rests, and it lets nobody in. **All its time goes on saying no.**");
             } else if (rule.value === "one" && time >= 6 && no > 0.5) told.slow ||= tell(`${on} phones are in. **Most of the server's time still goes on saying no** to the others, but each phone that gets in stops asking.`);
           }
           function finish() {
@@ -371,9 +371,9 @@ SD.lessons.retries = {
   why: {
     lead: "Trying again fixes a failure that passes. When the other side is overloaded, every try is more load, and enough of them can keep it down for good.",
     body: [
-      "With no wait, 500 phones made about 1,800 tries a second. A try costs the server something even when the answer is no, so all of its time went on saying no. The fault was over in 3 seconds. After that, the tries were the outage.",
-      "Waits that double are called **exponential backoff**. They took the load away, and it still went wrong. All the phones had failed in the same moment, so they all waited the same time and came back in the same moment. The server stood idle in between. Left alone, that takes over 5 minutes.",
-      "A random part in each wait is called **jitter**. The average wait stayed the same. The phones only stopped moving in step, and everyone was back in about 20 seconds.",
+      "In the simulation, 500 phones that don't wait make about 1,800 tries a second. A try costs the server something even when the answer is no, so all of its time goes on saying no. The fault is over in 3 seconds. After that, the tries are the outage.",
+      "Waits that double are called **exponential backoff**. They take the load away, and it still goes wrong. All the phones fail in the same moment, so they all wait the same time and come back in the same moment. The server stands idle in between. Left alone, that takes over 5 minutes.",
+      "A random part in each wait is called **jitter**. The average wait stays the same. The phones only stop moving in step, and everyone is back in about 20 seconds.",
       "Some failures never pass. A timeout, a 429 (too many requests) or a 503 (busy) can be gone in a second. A wrong phone number will be wrong again, so trying it again is load for nothing. And a timeout can hide a try that worked, so only repeat what's safe to do twice.",
       "Let one layer do the trying. If the app, the API and the database client each make 4 tries, one click can become 64 at a database that's already struggling. And add up your waits. Four tries that double last 7 seconds, so an outage of 10 seconds loses the work.",
     ],
@@ -614,7 +614,7 @@ SD.lessons.retries = {
     ],
     model: [
       "The 503s and the silent ones can pass, so I'd try those again after 1 minute, then 2, 4, 8 and 16, each a bit random. After that, every half hour. That's about nine tries by 9. The 429s told me when to come back, so I'd wait at least the 60 seconds. Every text has a key, because a silent one may have gone out already.",
-      "The 5 wrong numbers and the 2 people who said no go to the front desk straight away. More tries can't fix those.",
+      "The 5 wrong numbers and the 2 people who said no go to the front desk right away. More tries can't fix those.",
       "At 9 I'd stop, and whoever is left goes on the same list, so someone can call them first thing in the morning. What I give up is certainty: a few people hear late, or by phone. I'd watch the length of that list, and get an alert when it's over 10.",
     ],
   },

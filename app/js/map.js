@@ -101,7 +101,7 @@
           h("div.key", null, count, Object.keys(LAMP).map((k) => h("span", null, lamp(k), " ", WORD[k]))),
           list,
           h("h2", { style: { marginTop: "56px" } }, "What none of your projects cover"),
-          h("p", null, "Interviewers ask about these, so the course teaches them with standard examples."),
+          h("p", null, "Interviewers ask about these. The course teaches most of them, with standard examples."),
           h("ul.plainlist.gaps", null, data.gaps.map((g) => h("li", null, h("strong", null, g.name + ". "), rich(g.note), g.lesson && SD.lessons[g.lesson] ? [" ", h("a", { href: "#lesson-" + g.lesson }, SD.lessons[g.lesson].title)] : null))),
           h("div", { style: { marginTop: "56px" } }, fixes),
         ),

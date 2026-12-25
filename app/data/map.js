@@ -14,7 +14,7 @@ SD.map = {
       means: "How long one job takes, and how much fits before the waiting takes over.",
       lesson: "latency",
       entries: [
-        { at: "open-ping:src/worker/lib/budget.ts:225-270", how: "well", note: "Before a check starts, the run sets aside the most it could use. Afterwards it charges what was really used. What doesn't fit waits for the next run, and room for 3 alerts is always kept." },
+        { at: "open-ping:src/worker/lib/budget.ts:225-270", how: "well", note: "Before a check starts, the run sets aside the most it could use. Afterward it charges what was really used. What doesn't fit waits for the next run, and room for 3 alerts is always kept." },
         { at: "open-ping:src/worker/scheduler.ts:426-466", how: "partly", note: "A run knows when it's too late to start a check. But it looks at the clock before it waits for room, not after, so a run full of timeouts can go past its own limits." },
         { at: "open-ping:src/worker/lib/batch.ts:114-176", how: "partly", note: "The database is a long way off, so a run sends all its writes in one trip. If that fails, it tries smaller parts, and one bad write costs only its own monitor. A trip that worked but whose answer got lost is counted twice." },
       ],
@@ -96,7 +96,7 @@ SD.map = {
       lesson: "timeouts",
       entries: [
         { at: "n8builds-admin:lib/overview.ts:224-233", how: "partly", note: "All 17 sources start at once, and each gets 6 seconds. The tiles appear together, so a slow one holds them all up, but never for longer than that. The frame around the page waits for a GitHub read with no limit." },
-        { at: "n8builds-admin:lib/cloudflare-usage.ts:293-307", how: "partly", note: "This call is cancelled after 10 seconds, so the work really stops. But the front page gives it only 6, so it can run on for 4 more with nobody waiting. Most of the other calls have no limit of their own." },
+        { at: "n8builds-admin:lib/cloudflare-usage.ts:293-307", how: "partly", note: "This call is canceled after 10 seconds, so the work really stops. But the front page gives it only 6, so it can run on for 4 more with nobody waiting. Most of the other calls have no limit of their own." },
         { at: "n8builds-admin:lib/overview.ts:166-174", how: "skips", note: "A repo that couldn't be read is counted as having no alerts, so \"nothing wrong\" and \"couldn't look\" give the same green tile. The same file gets it right for build minutes." },
         { at: "mailroom:src/events.ts:106-115", how: "skips", note: "It waits for the app's hook with no time limit, and handles one event after another. One slow app holds up everyone's delivery reports." },
       ],
@@ -258,7 +258,7 @@ SD.map = {
     { name: "Searching a lot of text", note: "That takes an index made for words. comms-hub says why it does without one. The course has no lesson on this yet." },
   ],
   fixes: [
-    { at: "mailroom:src/send.ts:119-141", title: "A digest day can lock people out of the same app", note: "An app's own caps count every kind of email together, and they're checked before the room that's kept for sign-in links. So one big digest can use up an app's month, and its sign-in links stop with it." },
+    { at: "mailroom:src/send.ts:119-141", title: "The room kept for sign-in links doesn't cover an app's own cap", note: "An app's own caps count every kind of email together, and they're checked first. So that room protects sign-in links from other apps' email, and not from a big digest of the same app." },
     { at: "mailroom:src/send.ts:217-239", title: "An email can go out twice", note: "The provider takes it, and the connection drops before it can say so. The row is marked as failed, so the next try sends it again." },
     { at: "mailroom:deployments/n8builds/wrangler.jsonc:47-55", title: "Nothing reads the dead-letter queue", note: "An event that fails nine times lands there, and is deleted after four days. The README says it stays there until you look." },
     { at: "mailroom:src/send.ts:210-215", title: "Nobody is told when one app fills its own cap", note: "The alert looks only at the two caps that all apps share." },

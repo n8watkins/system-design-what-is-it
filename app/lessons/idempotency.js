@@ -290,7 +290,7 @@ SD.lessons.idempotency = {
           what: "everything it keeps",
           use: (perDay) => (perDay * 400 * 300 + perDay * 2 * 180 * 400) / 10e9,
           sub: (perDay, u) => `${SD.num(Math.min(10, u * 10), 1)} of 10 GB`,
-          broke: "One D1 database holds 10 GB. After that, every write fails, so no email can be claimed or sent.",
+          broke: "One D1 database holds 10 GB. After that it takes no new rows, so no email can be claimed or sent.",
           fix: "Keep less, for less time",
         },
         speed: {
@@ -351,7 +351,7 @@ SD.lessons.idempotency = {
         { text: "Answer \"already sent\"", hint: "Who hears about the email that never went out?" },
         { text: "Send it, because a different recipient makes it a different email", hint: "Then what does the key promise the next time it turns up?" },
       ],
-      why: "It's a bug in the client. An error shows it straight away. mailroom answers \"already sent\", which hides it.",
+      why: "It's a bug in the client. An error shows it right away. mailroom answers \"already sent\", which hides it.",
     },
     {
       q: "A row has said pending for an hour. What are you choosing between?",

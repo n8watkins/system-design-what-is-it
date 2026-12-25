@@ -415,7 +415,9 @@ table.rows tr.bad td { color: #ff8d7c; }
 
 /* ---------- the map ---------- */
 
-.filters { align-items: flex-start; gap: 18px 30px; }
+.filters { align-items: end; gap: 18px 30px; }
+.filters .field { gap: 5px; font: 600 16px/1.25 var(--display); }
+.filters .segment button { min-height: 47px; }
 .idea { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 10px 44px; padding: 24px 0; border-top: 2px solid var(--rule); }
 .idea header :is(h2, h3) { font-size: 21px; line-height: 1.2; }
 .idea header p { margin: 6px 0 8px; font-size: 16px; }

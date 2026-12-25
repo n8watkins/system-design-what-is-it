@@ -455,7 +455,7 @@ Reply with only JSON: {${CRITERIA.map(([c]) => `"${c}": {"score": 1, "why": "one
         "div.stack-gap",
         null,
         h("h2", null, `${last.total} of 30`),
-        h("p.quiet", null, `${last.date}, ${last.minutes} ${last.minutes === 1 ? "minute" : "minutes"}, marked by ${last.by === "claude" ? "Claude" : "you"}. By these marks, 24 or more would likely pass and under 18 would not.`),
+        h("p.quiet", null, `${new Date(last.date + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}, ${last.minutes} ${last.minutes === 1 ? "minute" : "minutes"}, marked by ${last.by === "claude" ? "Claude" : "you"}. By these marks, 24 or more would likely pass and under 18 would not.`),
         h("div.say", null, h("p", null, h("strong", null, "Fix this next time. "), last.fix)),
         h(
           "dl.scores",

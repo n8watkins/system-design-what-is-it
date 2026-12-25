@@ -33,6 +33,8 @@ Read from the pages themselves on 2026-12-24. Link only to these pages, and clai
   "it can make sense to temporarily drop all indexes while loading large amounts of data"
 
 ## https://www.postgresql.org/docs/current/transaction-iso.html
+- **PostgreSQL default isolation level.** Read Committed is what you get unless you ask for something else. Read on 2026-12-25.  
+  "Read Committed is the default isolation level in PostgreSQL."
 - **PostgreSQL read committed and concurrent updates.** In Read Committed, an UPDATE that finds a row already being updated waits for the first updater to commit or roll back, then re-checks the WHERE clause on the updated row.  
   "the would-be updater will wait for the first updating transaction to commit or roll back"
 - **PostgreSQL repeatable read lost update error.** In Repeatable Read, a concurrent committed update to a target row makes the transaction fail with a serialization error, and the application must retry.  
