@@ -18,7 +18,7 @@
         const foot = h("div");
         SD.swap(body,
           h("h1", null, `Question ${i + 1} of ${list.length}`),
-          h("p.quiet", null, `From ${SD.lessons[lesson].title.toLowerCase()}`),
+          h("h2.from", null, `From ${SD.lessons[lesson].title.toLowerCase()}`),
           SD.covered(SD.recall.question(id), {
             onanswer(r) {
               SD.recall.mark(id, r.ok);

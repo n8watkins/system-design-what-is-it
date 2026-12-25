@@ -97,7 +97,7 @@ Reply with only a JSON array of ${list.length} objects in order: {"rating": "sol
           h(
             "section.stack-gap.marking",
             null,
-            h("h3", null, q.q),
+            h("h2.minor", null, q.q),
             h("div.turn.me", null, paras(answers[i] || "I don't know.")),
             answers[i] ? SD.selfcheck(q.points, { onchange: (g) => (got[i] = g) }) : h("ul", null, q.points.map((p) => h("li", null, rich(p)))),
           ),

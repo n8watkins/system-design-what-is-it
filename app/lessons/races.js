@@ -121,7 +121,7 @@ SD.lessons.races = {
           .races .lanes { display: grid; gap: 10px; grid-template: "mid mid" auto "a b" auto "world world" auto / minmax(0, 1fr) minmax(0, 1fr); }
           .races .req { background: var(--raised); border: 2.25px solid var(--ink); border-radius: 8px; padding: 10px 8px 8px; display: flex; flex-direction: column; }
           .races .req.crashed { border-color: var(--fault); border-style: dashed; background: var(--fault-ground); }
-          .races .req h4 { font: 600 17px/1.2 var(--display); margin: 0 4px 6px; }
+          .races .req h3 { font: 600 17px/1.2 var(--display); margin: 0 4px 6px; }
           .races ol { list-style: none; margin: 0 0 8px; padding: 0; }
           .races li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 1px 8px; align-content: start; padding: 7px 5px; min-height: 88px; border-radius: 5px; font: 600 15.5px/1.25 var(--display); }
           .races li + li { margin-top: 2px; }
@@ -139,7 +139,7 @@ SD.lessons.races = {
           .races .mid { display: flex; gap: 10px; align-items: stretch; }
           .races .holds { background: var(--plate); color: var(--plate-ink); border-radius: 6px; padding: 9px 12px 10px; flex: 1.9; }
           .races .holds.out { flex: 1; }
-          .races .holds h4 { font: 600 15px/1.2 var(--display); margin: 0 0 5px; color: var(--plate-ink); }
+          .races .holds h3 { font: 600 15px/1.2 var(--display); margin: 0 0 5px; color: var(--plate-ink); }
           .races .holds dl { margin: 0; display: flex; gap: 4px 20px; flex-wrap: wrap; }
           .races .holds dl > div { border-radius: 4px; padding: 3px 7px; margin: -3px -7px; }
           .races .holds dt { font: 500 14.5px/1.25 var(--body); color: var(--plate-soft); }
@@ -172,7 +172,7 @@ SD.lessons.races = {
           const list = h("ol", { "aria-label": `Request ${name}'s steps` });
           const button = h("button.go", { type: "button", onclick: () => run(name === "A" ? a : b) }, `Step ${name}`);
           const foot = h("div.races-end", null, button);
-          const el = h("div.req", { style: { gridArea: name.toLowerCase() } }, h("h4", null, `Request ${name}`), list, foot);
+          const el = h("div.req", { style: { gridArea: name.toLowerCase() } }, h("h3", null, `Request ${name}`), list, foot);
           return { el, list, button, foot };
         };
         const lanes = { A: lane("A"), B: lane("B") };
@@ -188,8 +188,8 @@ SD.lessons.races = {
               h(
                 "div.mid",
                 { style: { gridArea: "mid" } },
-                h("div.holds", null, h("h4", null, "The database"), h("dl", null, cells.count.el, cells.lock.el)),
-                h("div.holds.out", null, h("h4", null, "Really sent"), h("dl", null, cells.sent.el)),
+                h("div.holds", null, h("h3", null, "The database"), h("dl", null, cells.count.el, cells.lock.el)),
+                h("div.holds.out", null, h("h3", null, "Really sent"), h("dl", null, cells.sent.el)),
               ),
               lanes.B.el,
               world,

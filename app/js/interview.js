@@ -432,7 +432,7 @@ Reply with only JSON: {${CRITERIA.map(([c]) => `"${c}": {"score": 1, "why": "one
           h("h1", null, "Mark your interview"),
           h("p", null, SD.coach.sorry(why), "Tick what you said or drew without being handed it."),
           SD.coach.again(why, mark),
-          CRITERIA.map(([c, name]) => h("section.marking.stack-gap", null, h("h3", null, name), SD.selfcheck(x.strong[c] || [], { onchange: (g) => (got[c] = g) }))),
+          CRITERIA.map(([c, name]) => h("section.marking.stack-gap", null, h("h2.minor", null, name), SD.selfcheck(x.strong[c] || [], { onchange: (g) => (got[c] = g) }))),
           h("button.go", { type: "button", onclick: done }, "See my marks"),
         ),
       );
@@ -467,7 +467,7 @@ Reply with only JSON: {${CRITERIA.map(([c]) => `"${c}": {"score": 1, "why": "one
         ),
         last.best ? h("p", null, h("strong", null, "Best moment. "), last.best) : null,
         doc().last?.length ? h("details", null, h("summary", null, "Read the conversation again"), doc().last.map((t) => h("div.turn." + t.who, { style: { marginTop: "14px" } }, h("p", null, h("strong", null, t.who === "them" ? "Interviewer" : "You")), paras(t.text)))) : null,
-        open(raw).outline ? h("details", null, h("summary", null, "One strong way through it"), h("ol", null, open(raw).outline.map((t) => h("li", null, rich(t))))) : null,
+        open(raw).outline ? h("details", null, h("summary", null, "One strong way through it"), h("ol.outline", null, open(raw).outline.map((t) => h("li", null, t.split("\n").map((p) => h("p", null, rich(p))))))) : null,
       );
     }
 

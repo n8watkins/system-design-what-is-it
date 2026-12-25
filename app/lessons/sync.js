@@ -289,8 +289,8 @@ SD.lessons.sync = {
             .sync .screen button.act.pick { text-decoration: none; font-weight: 600; }
             .sync .none { margin: auto 4px; text-align: center; }
             .sync .mid { grid-area: mid; padding: 10px 12px 11px; }
-            .sync .mid h4 { font: 500 14.5px/1.3 var(--body); color: var(--plate-soft); margin: 0 0 3px; }
-            .sync .mid h4 b { display: block; font: 600 17px/1.25 var(--display); color: var(--plate-ink); }
+            .sync .mid h3 { font: 500 14.5px/1.3 var(--body); color: var(--plate-soft); margin: 0 0 3px; }
+            .sync .mid h3 b { display: block; font: 600 17px/1.25 var(--display); color: var(--plate-ink); }
             .sync .was { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 30px; font: 600 17px/1.15 var(--display); }
             .sync .was span { font: 500 14.5px/1.2 var(--body); color: var(--plate-soft); }
             .sync .was.new span { color: var(--lamp); }
@@ -303,7 +303,7 @@ SD.lessons.sync = {
               .sync .pair { column-gap: 0; grid-template: "phone c1 mid c2 laptop" auto / minmax(0, 1fr) 34px minmax(0, 1.1fr) 34px minmax(0, 1fr); }
               .sync .device .screen { height: 236px; }
               .sync .mid { padding: 13px 15px; gap: 6px; }
-              .sync .mid h4 { min-height: 54px; }
+              .sync .mid h3 { min-height: 54px; }
               .sync .was { min-height: 44px; }
               .sync .cable { align-self: center; justify-self: stretch; width: auto; height: 10px; }
               .sync .cable.cut { background: linear-gradient(to right, var(--flow) 26%, transparent 0 74%, var(--flow) 0); }
@@ -340,7 +340,7 @@ SD.lessons.sync = {
               null,
               h("style", null, css),
               h("p.small", null, "Yellow is what changed since they last agreed. You can see that. The sync only has what it remembers."),
-              h("div.pair", null, cards.phone.el, cables.phone.el, h("div.screen.mid", null, h("h4", null, "The sync remembers", title), FIELDS.map((f) => was[f]), rule, told), cables.laptop.el, cards.laptop.el),
+              h("div.pair", null, cards.phone.el, cables.phone.el, h("div.screen.mid", null, h("h3", null, "The sync remembers", title), FIELDS.map((f) => was[f]), rule, told), cables.laptop.el, cards.laptop.el),
             ),
           );
           const MEMORY = {

@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url";
 import { APP, load } from "./load.mjs";
 import { check } from "./check.mjs";
 import { quote } from "./excerpts.mjs";
+import { look } from "./look.mjs";
 import { chromium, listen, serve } from "./serve.mjs";
 
 const args = process.argv.slice(2);
@@ -271,6 +272,7 @@ async function walk(width, theme, withPlay) {
     await page.waitForTimeout(600);
     const steps = await page.locator(".step").count();
     if (steps !== 8) problems.push(`after a reload, ${steps} of 8 steps are open`);
+    problems.push(...(await page.evaluate(look))); // with everything answered, so every explanation is on the page
   } catch (e) {
     problems.push(`got stuck at ${at}: ${e.message.split("\n").slice(0, 4).join(" ")}`);
     if (shots) await page.screenshot({ path: join(shots, `${id}-${tag}-stuck.png`) }).catch(() => {}); // the page may be too busy for a picture

@@ -36,7 +36,7 @@
     const surface = h("div.wb-surface", null, svg);
     const bar = h("div.row.wb-bar");
     const note = h("p.small.quiet", { role: "status" });
-    const field = h("input", { type: "text", id: `wb-${id}`, placeholder: "Or name your own box", maxlength: 28, autocomplete: "off" });
+    const field = h("input", { type: "text", id: `wb-${id}`, placeholder: "Or name your own box", "aria-label": "Name your own box", maxlength: 28, autocomplete: "off" });
     const chips = h("div.wb-chips", null, parts.map((p) => h("button", { type: "button", onclick: () => put(p) }, p)));
     const form = h("form.wb-form", { onsubmit: (e) => (e.preventDefault(), field.value.trim() && put(field.value.trim()), (field.value = "")) }, field, h("button", { type: "submit" }, "Add"));
     const el = h("div.wb.stack-gap", null, chips, form, h("div.wb-tools", null, bar, note), surface);

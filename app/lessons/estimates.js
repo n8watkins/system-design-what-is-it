@@ -148,7 +148,7 @@ SD.lessons.estimates = {
               color: "var(--plate-ink)",
               borderRadius: "6px",
               padding: "8px 0 8px",
-              background: `linear-gradient(90deg, var(--plate) ${WALL}, color-mix(in srgb, #c0271a 42%, var(--plate)) ${WALL})`,
+              background: `linear-gradient(90deg, transparent ${WALL}, color-mix(in srgb, #c0271a 42%, var(--plate)) ${WALL}) var(--plate)`,
             },
           },
           h("div", { style: { display: "flex", font: "600 15px/1.3 var(--display)" } }, side("One database is enough", WALL), side("It isn't", `calc(100% - ${WALL})`)),
@@ -180,7 +180,7 @@ SD.lessons.estimates = {
         const cells = { display: "flex", flex: "0 1 348px" };
         for (const r of rows) {
           r.buttons = [-1, 0, 1].map((step, i) =>
-            h("button", { type: "button", onclick: () => choose(r, step), style: { flex: "1 1 0", justifyContent: "center", textAlign: "center", padding: "8px 4px", border: 0, borderLeft: i ? "2px solid var(--ink)" : 0 } }),
+            h("button", { type: "button", onclick: () => choose(r, step), style: { flex: "1 1 0", justifyContent: "center", textAlign: "center", padding: "8px 4px" } }),
           );
           r.el = h(
             "div.segment",

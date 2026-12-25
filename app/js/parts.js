@@ -193,7 +193,7 @@
         SD.listing(question.ref, { lines: question.right }),
         told,
         question.verdict ? SD.verdict(question.verdict) : null,
-        question.gave ? h("div", null, h("h4", null, "What it gave up"), paras(question.gave)) : null,
+        question.gave ? h("div", null, h("h3.minor", null, "What it gave up"), paras(question.gave)) : null,
       );
       return told;
     }

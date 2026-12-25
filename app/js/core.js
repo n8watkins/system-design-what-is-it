@@ -151,13 +151,14 @@
   /** Runs when the current page is left: stop simulations, timers and so on. */
   SD.onleave = (fn) => leave.push(fn);
 
-  SD.show = () => {
+  SD.show = (again) => {
     const hash = location.hash.slice(1) || "start";
     const name = hash in pages ? hash : hash.split("-")[0];
     const draw = pages[name] || pages.start;
     const rest = hash.slice(name.length + 1);
     for (const fn of leave.splice(0)) fn();
     const main = document.getElementById("main");
+    const held = main.contains(document.activeElement);
     SD.swap(main, draw(rest));
     for (const a of document.querySelectorAll(".top nav a")) {
       const here = a.getAttribute("href").slice(1) === (name in pages ? ({ lesson: "start", check: "start", interview: "interviews", sheet: "interviews", story: "interviews" }[name] || name) : "start");
@@ -166,7 +167,7 @@
     }
     scrollTo(0, 0);
     const title = main.querySelector("h1");
-    if (title && SD.shown) {
+    if (title && SD.shown && (again !== true || held)) {
       title.tabIndex = -1;
       title.focus({ preventScroll: true });
     }
@@ -178,8 +179,11 @@
   SD.refresh = () => {
     if (!SD.shown || begun) return;
     const y = scrollY;
-    SD.show();
+    const root = document.documentElement.style;
+    root.overflowAnchor = "none"; // boards get their size a moment later, and the browser would scroll to make up for it
+    SD.show(true); // they didn't go anywhere, so the focus only moves if it was on something that's gone
     scrollTo(0, y);
+    setTimeout(() => (root.overflowAnchor = ""), 300);
   };
   /** Brings an answer or a hint into view when it landed off the screen. */
   SD.peek = (el, focus) => {

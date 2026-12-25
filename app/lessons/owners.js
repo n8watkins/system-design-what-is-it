@@ -62,6 +62,7 @@ SD.lessons.owners = {
             const both = a.verb === "writes" ? [["both", "both"]] : [];
             a.pick = SD.segment({ label: a.verb, value: OLD, options: [[OLD, OLD], ...both, [NEW, NEW]], onchange: (v) => move(a, v) });
             a.pick.el.setAttribute("aria-label", `${a.name} ${a.verb}`);
+            a.pick.el.style.setProperty("--face", "var(--raised)");
             a.asks = h("p", { style: { margin: "0", ...words } }, a.verb === "writes" ? "asks the service to save" : "asks the service");
             a.out = h("p", { style: { margin: "auto 0 0", minHeight: "2.6em", ...words } });
             a.lamp = h("span", { style: corner });
@@ -110,8 +111,7 @@ SD.lessons.owners = {
               a.pick.el.style.width = "100%";
               const choices = a.pick.el.querySelector("div"); // one above the other where a card is narrow
               Object.assign(choices.style, { flexFlow: small ? "column" : "row", width: small ? "100%" : "fit-content" });
-              const edge = "2px solid var(--ink)";
-              [...choices.children].forEach((b, i) => Object.assign(b.style, { padding: tiny ? "8px 0" : "8px 4px", fontSize: tiny ? "14px" : "15px", minWidth: "48px", borderTop: i && small ? edge : "0", borderLeft: i && !small ? edge : "0" }));
+              for (const b of choices.children) Object.assign(b.style, { padding: tiny ? "8px 0" : "8px 4px", fontSize: tiny ? "14px" : "15px", minWidth: "48px" });
             }
             status.style.minHeight = wide < 430 ? "5.4em" : "2.7em"; // so nothing below it moves while the words change
             draw();

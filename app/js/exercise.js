@@ -122,7 +122,7 @@
         });
         return [
           h("div.say" + (r.picked === x.best ? "" : ".bad"), null, h("p", null, h("strong", null, r.picked === x.best ? "That's the stronger choice. " : "There's a stronger choice. "), rich(x.options[r.picked].reply))),
-          h("div", null, h("h4", null, "How to defend it"), paras(x.model)),
+          h("div", null, h("h3.minor", null, "How to defend it"), paras(x.model)),
           check,
         ];
       };

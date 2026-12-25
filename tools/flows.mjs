@@ -4,6 +4,7 @@
 // are stand-ins. They follow the documented behavior, but passing here doesn't prove the real ones work.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { look } from "./look.mjs";
 import { chromium, devices, listen, serve } from "./serve.mjs";
 
 const args = process.argv.slice(2);
@@ -205,6 +206,8 @@ function learner(name) {
     shot: (page, what) => (shots ? page.screenshot({ path: join(shots, `${name}-${what}.png`), fullPage: true }) : null),
     async end() {
       it.ok("no errors", pages.every((p) => !p.wrong.length), pages.flatMap((p) => p.wrong).join(" | "));
+      const seen = (await Promise.all(pages.filter((p) => !p.isClosed() && !p.partial).map((p) => p.evaluate(look).catch((e) => [e.message.split("\n")[0]])))).flat();
+      it.ok("nothing wrong with the screen at the end", !seen.length, [...new Set(seen)].join(" | "));
       for (const c of new Set(pages.map((p) => p.context()))) await c.close();
       return found;
     },
@@ -827,6 +830,7 @@ const journeys = {
 
   async "an arrow that shouldn't be there"(it) {
     const page = await it.open("map");
+    page.partial = true; // only the board, without the screen around it
     await page.evaluate(() => {
       const el = SD.exercise(
         { id: "own", kind: "sketch", q: "?", parts: ["Shop", "Table", "News"], need: [["Shop", "Table", "It owns it."]], avoid: [["News", "Table", "That's sharing."]], hint: "Think.", point: "?" },
@@ -856,6 +860,8 @@ const journeys = {
 
     // The same in two narrow columns, where there's little room to go round.
     const phone = await it.open("map", { device: { viewport: { width: 360, height: 760 } } });
+    phone.partial = true;
+    await phone.mouse.click(4, 4); // they've begun, so the page doesn't draw itself again when their progress arrives
     await phone.evaluate(() => {
       const names = ["App", "Queue", "Sender", "Main company", "Backup company", "Tester", "You"];
       const boxes = names.map((name, i) => ({ id: i + 1, name, x: i % 2 ? 0.75 : 0.25, y: 50 + 110 * Math.floor(i / 2) }));
@@ -954,6 +960,28 @@ const journeys = {
     const before = await phone.innerText("#main");
     await laptop.evaluate((cards) => cards.forEach((c) => SD.recall.mark(c, false)), CARDS);
     it.ok("the phone's first screen keeps up without a reload", await until(async () => (await phone.innerText("#main")) !== before));
+  },
+
+  async "progress that comes in a second late"(it) {
+    const DAY = { ...DONE, done: "2026-12-01" };
+    it.account["lesson-idempotency"] = DAY;
+    const page = await it.open("start", { slow: 900, wait: 200 });
+    const lit = () => page.evaluate(() => /Done/.test(document.querySelector('.wall a[href="#lesson-idempotency"]').innerText));
+    const focus = () => page.evaluate(() => { const a = document.activeElement; return a === document.body ? "nothing" : a.isConnected && a === document.querySelector("#main h1") ? "the title" : a.outerHTML.slice(0, 80); });
+    const wall = () => page.evaluate(() => Math.round(document.querySelector(".wall").getBoundingClientRect().top));
+    await page.evaluate(() => scrollTo(0, 900));
+    const [before, place] = [await lit(), await wall()];
+    it.ok("the page draws itself again", !before && (await until(lit)));
+    await page.waitForTimeout(400);
+    it.ok("without moving the focus, or what they're looking at", (await focus()) === "nothing" && Math.abs((await wall()) - place) < 20, `${await focus()}, ${place} to ${await wall()}`);
+    await page.evaluate(() => (location.hash = "map"));
+    await page.waitForTimeout(200);
+    it.ok("a new page starts at its title", (await focus()) === "the title", await focus());
+    it.account["lesson-queues"] = DAY;
+    await page.evaluate(() => (document.querySelector("#main h1").old = true));
+    await it.tell(page);
+    const again = await until(() => page.evaluate(() => !document.querySelector("#main h1").old));
+    it.ok("and stays there when more comes in", again && (await focus()) === "the title", `${again} ${await focus()}`);
   },
 
   async "taking a lesson again, with an old copy elsewhere"(it) {
