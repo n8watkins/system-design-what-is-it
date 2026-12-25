@@ -69,8 +69,8 @@ SD.lessons.idempotency = {
           }
 
           /* One try. Gives back "done", "silence" (the app heard nothing) or "later". */
-          async function attempt(t, n, clock) {
-            const name = key.on ? "job 81" : null;
+          async function attempt(t, n, clock, keyed, fault) {
+            const name = keyed ? "job 81" : null;
             board.set("app", { state: "busy", sub: n === 1 ? "asks" : "asks again" });
             board.set("mail", { state: "ok", sub: "ready" });
             show(clock);
@@ -104,7 +104,7 @@ SD.lessons.idempotency = {
             await t.go("deliver", { tone: "good" });
             inbox++;
             board.set("inbox", { state: inbox > 1 ? "full" : "ok", sub: inbox === 1 ? "1 email" : `${inbox} of the same email` });
-            if (wrong.value === "crash" && n === 1) {
+            if (fault === "crash" && n === 1) {
               board.set("mail", { state: "down", sub: "crashed" });
               rig.say("The email is out, and mailroom crashes before it can write that down.");
               await t.wait(1.6);
@@ -113,7 +113,7 @@ SD.lessons.idempotency = {
             row.status = "sent";
             show(clock);
             await t.go("look");
-            if (wrong.value === "lost" && n === 1) {
+            if (fault === "lost" && n === 1) {
               rig.say("The email is out and written down, but the reply never arrives.");
               await t.go("ask", { back: true, tone: "bad", stop: 0.5 });
               return "silence";
@@ -127,10 +127,11 @@ SD.lessons.idempotency = {
             () => {
               reset();
               rig.say("The app asks for the email.");
+              const [keyed, fault] = [key.on, wrong.value]; // a switch turned on the way counts from the next send
               rig.story(async (t) => {
                 let clock = 0;
                 for (let n = 1; n <= 3; n++) {
-                  const result = await attempt(t, n, clock);
+                  const result = await attempt(t, n, clock, keyed, fault);
                   if (result === "done") break;
                   clock += result === "later" ? 15 : 1;
                   board.set("app", { state: "busy", sub: "heard nothing" });
@@ -139,11 +140,11 @@ SD.lessons.idempotency = {
                   await t.wait(1);
                 }
                 board.set("app", { state: "ok", sub: "told it worked" });
-                const with_ = key.on ? "with a key" : "without a key";
+                const with_ = keyed ? "with a key" : "without a key";
                 rig.say(inbox > 1 ? `**The same email arrived ${inbox} times**, ${with_}.` : `**One email arrived**, ${with_}.`);
-                if (inbox > 1 && !key.on) reach("twice");
-                if (inbox === 1 && key.on && wrong.value === "lost") reach("once");
-                if (inbox > 1 && key.on) reach("gap");
+                if (inbox > 1 && !keyed) reach("twice");
+                if (inbox === 1 && keyed && fault === "lost") reach("once");
+                if (inbox > 1 && keyed) reach("gap");
               });
             },
             true,
@@ -160,7 +161,7 @@ SD.lessons.idempotency = {
       "A request is **idempotent** when doing it twice leaves things the same as doing it once. Setting a light to off is idempotent. Flipping the switch isn't.",
       "Some work is like that already. `SET status = 'sent'` can run ten times. Sending an email can't. So you name the job with an **idempotency key**, and the receiver writes the key down before it does the work. When the key turns up again, it gives the first answer and does nothing.",
       "The order matters. Write the key down, then send, then mark it sent. If you send first and write after, a crash in between leaves no trace, and the next try sends again.",
-      "You found the gap that's left. If mailroom dies after the email leaves and before the row says sent, nobody can tell what happened. Then someone has to choose: send again and risk two, or stop and risk none. That's what people mean when they say you can't have **exactly once** with an outside service that doesn't check for repeats itself.",
+      "One gap is left. If mailroom dies after the email leaves and before the row says sent, nobody can tell what happened. Then someone has to choose: send again and risk two, or stop and risk none. That's what people mean when they say you can't have **exactly once** with an outside service that doesn't check for repeats itself.",
     ],
     draw: {
       caption: "Three boxes, one table, and the order written on the lines.",
@@ -223,11 +224,11 @@ SD.lessons.idempotency = {
       },
       {
         ref: "mailroom:src/send.ts:219-247",
-        q: "Which line is the last one to run before the gap you found, when the email is out and nothing has written it down?",
+        q: "Which line is the last one to run before the gap, when the email is out and nothing has written it down?",
         right: [229],
         hint: "Find the line that sends. Then find the line that marks the row as sent. The gap is between them.",
         why: [
-          "Once line 219 has come back, the email is gone. Until line 244 runs, the row still says pending. A crash in between is the case you made in the simulation.",
+          "Once line 219 has come back, the email is gone. Until line 244 runs, the row still says pending. A crash in between is the third case in the simulation.",
           "The comment on line 241 shows it was thought about. If only the write fails, mailroom still tells the app it worked. If the whole thing dies, `PENDING_STALE_MS` lets a later try send again after 15 minutes.",
         ],
         verdict: "well",

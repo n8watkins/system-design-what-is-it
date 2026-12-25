@@ -64,7 +64,7 @@ SD.map = {
         { at: "comms-hub:worker/src/limits.ts:277-304", how: "well", note: "One statement lets a call through only if there's room under three limits: calls at once, money today and money this month. A call that hasn't ended yet counts as the longest it could be." },
         { at: "open-ping:src/worker/lib/public-limit.ts:43-89", how: "well", note: "The count is kept outside the database, so refusing a caller costs no write. Each caller's own limit is tested before the shared one." },
         { at: "mailroom:src/send.ts:119-141", how: "partly", note: "Room is kept for sign-in links when the shared allowance runs low, so digests stop first. That works between apps. Inside one app, a digest day can still use up its own sign-ins." },
-        { at: "portfolio-rank:pipeline/budget.mjs:251-263", how: "well", note: "The night job asks before every batch how much of the day's AI requests it may use. Some are always left for people, and more when people have been busy in the last hour." },
+        { at: "portfolio-rank:pipeline/budget.mjs:251-263", how: "well", note: "The night job asks before every batch how much of the day's AI requests it may use. Some are always left for people, and more when people have been busy in the last hour. No page uses that share any more, but the rule is still there." },
       ],
     },
     {
@@ -106,7 +106,7 @@ SD.map = {
       means: "Having something else take over, and knowing what it can't do.",
       lesson: "failover",
       entries: [
-        { at: "comms-hub:failover/src/failover.ts:106-155", how: "partly", note: "When the main Worker fails, the phone company sends the call to a second, tiny one. It has no database and imports nothing from the first, so one bad deploy can't break both. It can start a call, but it can't take over in the middle of one." },
+        { at: "comms-hub:failover/src/failover.ts:106-155", how: "partly", note: "When the main Worker fails, the phone company sends the call to a second, tiny one. It has no database and imports nothing from the first, so one bad deploy can't break both. It can start a call, but it can't take over in the middle of one. It hasn't been tried with a real call yet." },
         { at: "comms-hub:worker/src/events.ts:259-273", how: "partly", note: "Each check has its own answer for a day when the database is down. The block list is skipped. The spending limit isn't, because an assistant without one could cost money for as long as the outage lasts." },
         { at: "open-ping:src/worker/checks/state.ts:229-240", how: "well", note: "When it can't read whether an alert went out lately, it sends one anyway. A repeated alert is better than a lost one." },
       ],
@@ -134,7 +134,7 @@ SD.map = {
       entries: [
         { at: "comms-hub:worker/src/api/history.ts:335-368", how: "well", note: "The next page starts after the last call shown, so new calls at the top don't shift the pages. The id settles a tie between two calls at the same time." },
         { at: "comms-hub:worker/src/api/history.ts:185-196", how: "skips", note: "Each call on the page looks up its summary, and no index finds a summary by its call. So a page of 30 reads every summary there is, 31 times over. It looks like one query and works like 31. The usual name for that is N+1." },
-        { at: "mailroom:migrations/0001_init.sql:16-18", how: "partly", note: "Each index answers one question the send path asks, and one of them is also the rule that stops duplicates. The dashboard's lists across all apps have none, so they read the whole table." },
+        { at: "mailroom:migrations/0001_init.sql:16-18", how: "partly", note: "Three indexes, one question each. Was this key used before? Which email does this bounce belong to? What did this app send lately? The list of everyone's newest emails has none, so it reads the whole table." },
         { at: "n8builds-admin:lib/waitlist.ts:52-92", how: "partly", note: "It needs two numbers, and loads every person to count them. That's fine for a small list. The database could count them itself." },
         { at: "n8builds-admin:lib/github.ts:106-119", how: "skips", note: "It asks for the 30 newest runs and looks for each workflow's latest in there. A workflow that isn't among those 30 disappears, so a failing one can turn into \"All passing\"." },
         { at: "portfolio-rank:components/PortfolioGrid.tsx:87-108", how: "partly", note: "The browse page gets the whole list and searches it in the browser. That's fine for 3,381 sites, at about 280 KB before compression. The goal is 50,000, and then it's about 4 MB for every visitor." },
@@ -156,7 +156,7 @@ SD.map = {
       means: "Two things at the same moment, and the gap between looking and acting.",
       lesson: "races",
       entries: [
-        { at: "portfolio-rank:app/api/rank/route.ts:220-325", how: "well", note: "The checks, the vote and both new ratings are one write transaction. A second vote at the same moment waits, so neither can undo the other. The price is that votes go one at a time." },
+        { at: "portfolio-rank:app/api/rank/route.ts:220-325", how: "well", note: "The checks, the vote and both new ratings are one write transaction. A second vote at the same moment waits, so neither can undo the other. The price is speed. SQLite takes writes one at a time, and I'd expect the same here, but Turso's documentation doesn't say." },
         { at: "portfolio-rank:pipeline/night.mjs:308-320", how: "well", note: "Each night has one row, and its date must be unique, so only one run can claim it. The row keeps that run's id, so the same run is let back in after a crash." },
         { at: "open-ping:src/worker/lib/lease.ts:11-27", how: "partly", note: "One statement takes the lease only if it's free or has run out, so two runs can't both win. Nothing checks it again before the last write, so a very slow run can write after its time is up." },
         { at: "open-ping:src/worker/checks/state.ts:738-743", how: "partly", note: "A write goes through only if the state is still what the run read. The write that marks a heartbeat as missed doesn't have that check, so a beat that arrives in between is overwritten." },
@@ -260,7 +260,7 @@ SD.map = {
   fixes: [
     { at: "mailroom:src/send.ts:119-141", title: "A digest day can lock people out of the same app", note: "An app's own caps count every kind of email together, and they're checked before the room that's kept for sign-in links. So one big digest can use up an app's month, and its sign-in links stop with it." },
     { at: "mailroom:src/send.ts:217-239", title: "An email can go out twice", note: "The provider takes it, and the connection drops before it can say so. The row is marked as failed, so the next try sends it again." },
-    { at: "mailroom:deployments/n8builds/wrangler.jsonc:47-55", title: "Nothing reads the dead-letter queue", note: "An event that fails nine times lands there, and is deleted after four days." },
+    { at: "mailroom:deployments/n8builds/wrangler.jsonc:47-55", title: "Nothing reads the dead-letter queue", note: "An event that fails nine times lands there, and is deleted after four days. The README says it stays there until you look." },
     { at: "mailroom:src/send.ts:210-215", title: "Nobody is told when one app fills its own cap", note: "The alert looks only at the two caps that all apps share." },
     { at: "mailroom:src/index.ts:216-226", title: "One slow hook holds up everyone's delivery reports", note: "Events are handled one after another, and the wait for an app's hook has no limit." },
     { at: "mailroom:src/admin.ts:117-123", title: "An old suppression can't be found", note: "The list stops at the newest 200, with no search and no next page. If someone further back says their sign-in links never come, only SQL can help them." },
@@ -269,6 +269,8 @@ SD.map = {
     { at: "mailroom:src/alerts.ts:154-162", title: "An alert that fails ten times is never sent", note: "The 11th try is refused by the alerts' own limit, and the marker that says \"already sent\" stays for 32 days." },
     { at: "mailroom:src/admin.ts:88-95", title: "The newest 100 emails read the whole table", note: "No index starts with the time. The ids count up, so sorting by id gives the same list and reads only the rows it shows." },
     { at: "mailroom:src/caps.ts:23-45", title: "One app can spend two months in one window", note: "Its own cap starts again on the 1st, and the shared cap counts the last 32 days. 450 at the end of November and 450 at the start of December both count, and other apps get refused." },
+    { at: "mailroom:README.md:36-37", title: "Two lines about volume disagree", note: "One says that the account stops at 1,000 emails a day. The next one says that thousands a day are fine." },
+    { at: "mailroom:src/alerts.ts:163-166", title: "An alert about a cap reads every email", note: "It asks which apps sent the most this month, and SQLite goes through the whole index to find out. That's at most 31,000 emails with today's caps, so it takes about a millisecond. Run ANALYZE once, and it jumps to the right month in each app: twice as fast on a made-up table, and the time no longer grows with old mail." },
     { at: "mailroom:deployments/n8builds/apps.ts:80-88", title: "350 emails a month are set aside for nothing", note: "The newsletter moved to another service on 2026-11-12, and its share is still taken. Another app's share was cut to make room for it." },
 
     { at: "open-ping:src/worker/checks/state.ts:351-380", title: "A second outage can pass in silence", note: "A site goes down, comes back, and goes down again within the hour. No alert is queued, and the incident is marked as announced. The next message is the recovery, however long that takes." },
@@ -278,6 +280,9 @@ SD.map = {
     { at: "open-ping:src/worker/db/outbox.ts:223-236", title: "A \"down\" alert can arrive after the site is back", note: "When the day's emails run out, both alerts wait for midnight. Only alerts that were tried before are dropped on recovery, so both go out." },
     { at: "open-ping:src/worker/notifications/dispatcher.ts:412-415", title: "Alerts that waited are dropped when they all come due", note: "A channel sends at most 10 alerts in 10 minutes. When the day's emails start again at midnight, the 10 oldest go out. The rest are dropped for good, with what's down right now among them." },
     { at: "open-ping:src/worker/notifications/enqueue.ts:43-48", title: "It can say \"recovered\" while the site is down", note: "The rule against repeats counts alerts that were queued, not ones that arrived. If the first \"down\" never got through, the next one is held back, and the only message that arrives says the site is back." },
+    { at: "open-ping:src/worker/history/range.ts:517-543", title: "The slowest check of the month is hidden", note: "On the 7, 30 and 90-day pages, the Max comes from averages. Four checks of 100 ms and one of 5,000 show up as a Max of 1,080. The slowest check of each hour is stored too, and no page shows it." },
+    { at: "open-ping:src/worker/checks/state.ts:1076-1092", title: "Every report from a job asks for things it doesn't need", note: "One report takes 14 queries. 6 of them look up incidents, alerts and settings, and most reports only say that the job still runs. A site's own check already skips those 6 when nothing has changed." },
+    { at: "open-ping:src/client/pages/Embed.tsx:217-223", title: "The status card asks every minute for news that comes every 12", note: "Each open copy asks again every 60 seconds, and the checks run every 12 minutes. So most answers are the same as the one before." },
     { at: "open-ping:migrations/0001_init.sql:85-85", title: "Every check pays for an index nobody reads", note: "A run reads the whole table and picks in memory. The index on the next check's time costs one written row per check: about 4,400 a day with 37 monitors." },
 
     { at: "comms-hub:worker/src/voicemail.ts:183-223", title: "A voicemail left while the database is down is never reported", note: "The caller can leave it, which is the hard part. But the email, the copy and the notification each start by writing to the database, and nothing looks for lost ones later." },
@@ -290,6 +295,7 @@ SD.map = {
     { at: "comms-hub:worker/src/google/client.ts:25-28", title: "When Google's permission ends, nobody is told", note: "The code can tell, but nothing asks it. The status page only looks whether the settings are there, so it still says connected." },
     { at: "comms-hub:worker/src/api/history.ts:191-191", title: "The call list reads every summary, for every call", note: "No index finds a summary by its call. On a local copy with 23,886 summaries, one page took 3 million steps. With an index it took 3,800. It's one line of SQL." },
     { at: "comms-hub:worker/src/push/notify.ts:127-132", title: "The second try never comes", note: "When every notification fails, the claim is given back for a retry. But the event was already answered as handled, so there won't be one." },
+    { at: "comms-hub:worker/src/google/contacts.ts:290-292", title: "A new address can take the labels off the old ones", note: "It sends every old address back with its value only. The label, such as Work or Home, isn't sent along, so Google should drop it. This comes from reading the code, and it hasn't been tried." },
     { at: "comms-hub:worker/src/google/contactactions.ts:154-183", title: "A contact can be \"being saved\" forever", note: "The claim has no time limit. If the Worker stops in the middle, every later press gets the same answer." },
     { at: "comms-hub:worker/src/retention.ts:447-499", title: "Deleting someone doesn't reach the backups", note: "Up to 14 nightly copies keep the number, the transcript and the summary, while the app says it's all gone." },
     { at: "comms-hub:worker/src/events.ts:667-672", title: "A call's length depends on what arrives first", note: "A call starts at 10:00:00, is answered at 10:00:02 and ends at 10:01:00. If the hang-up comes in before the answer, the row says 60 seconds and not 58, and nothing corrects it." },
@@ -317,6 +323,7 @@ SD.map = {
     { at: "portfolio-rank:lib/admin/limits.mjs:56-56", title: "The limits page and the email limit disagree", note: "The page shows a smaller cap than the code uses. On a busy day it says the cap is passed while email still goes out." },
     { at: "portfolio-rank:lib/tiers-db.mjs:67-71", title: "One index does another one's work", note: "Both start with member and then rating, so the longer one can answer everything the shorter one can. Every vote pays to keep them both." },
     { at: "portfolio-rank:lib/tiers-db.mjs:355-358", title: "One look-up uses the wrong index", note: "Line 73 has an index for it, but SQLite takes the one on line 71 and walks down from the best site. On a made-up list of 2,081 sites, the daily job looked at 12,771 rows where 613 would do. Run EXPLAIN QUERY PLAN on the real database first. If it says the same, run ANALYZE." },
+    { at: "portfolio-rank:.github/workflows/remeasure-all.yml:20-20", title: "\"The split is the same every time\" is only half true", note: "It's the same as long as the number of parts is. Run one part again with another number, and it holds other sites, so some of the ones that failed are left out." },
     { at: "portfolio-rank:lib/tiers-db.mjs:218-221", title: "Undo notes are never deleted", note: "Every vote writes one, and undo works for only ten minutes. The nightly clean-up doesn't know about this table." },
   ],
 };

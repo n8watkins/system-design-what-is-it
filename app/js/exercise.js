@@ -2,6 +2,14 @@
 {
   const { h, rich, paras } = SD;
 
+  const TIMES = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, bn: 1e9, billion: 1e9 };
+  /** The number someone typed: "1,200", "about 1.2k", "30 machines", "3e5". NaN when there isn't one. */
+  SD.typed = (text) => {
+    const t = text.trim().toLowerCase().replace(/^(about|around|roughly|~|\$|\s)+/, "").replace(/(\d)[,\s](?=\d{3}(\D|$))/g, "$1");
+    const m = t.match(/^(-?\d*\.?\d+(?:e\d+)?)\s*([a-z]*)/);
+    return m ? Number(m[1]) * (TIMES[m[2]] || 1) : NaN;
+  };
+
   const kinds = {
     /* { kind: "calc", q, unit, answer, low, high, hint, steps: [], point } */
     calc(x, { saved, onanswer }) {
@@ -15,24 +23,19 @@
       ];
       if (saved) return el.append(h("p.ask", null, rich(x.q)), ...worked(saved)), queueMicrotask(() => onanswer(saved, true)), el;
       const field = SD.draft(h("input", { type: "text", inputmode: "decimal", id: `calc-${x.id}`, autocomplete: "off" }));
-      const say = h("div", { "aria-live": "polite" });
+      const say = h("div.stack-gap", { "aria-live": "polite" });
       const finish = (r) => {
         SD.undraft(field);
         form.remove();
         SD.swap(say, ...worked(r));
         onanswer(r);
       };
-      const read = () => {
-        const t = field.value.trim().toLowerCase().replace(/[,\s$]/g, "");
-        const m = t.match(/^(-?\d*\.?\d+)(k|m|b|thousand|million|billion)?/);
-        return m ? Number(m[1]) * { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, billion: 1e9 }[m[2]] || Number(m[1]) : NaN;
-      };
       const form = h(
         "form.stack-gap",
         {
           onsubmit(e) {
             e.preventDefault();
-            const v = read();
+            const v = SD.typed(field.value);
             if (Number.isNaN(v)) {
               SD.swap(say, h("p", null, "Type a number, like 1200 or 1.2k."));
               return;
@@ -56,7 +59,8 @@
       const el = h("div.stack-gap");
       const say = h("div", { "aria-live": "polite" });
       let tries = 0;
-      const wb = SD.whiteboard({ id: x.id, parts: x.parts, value: saved?.board || SD.store.get("board-" + x.id), onchange: (v) => SD.store.set("board-" + x.id, v) });
+      const drawn = SD.store.get("board-" + x.id); // newer than the copy kept with the answer, when they drew on
+      const wb = SD.whiteboard({ id: x.id, parts: x.parts, value: drawn.boxes ? drawn : saved?.board, onchange: (v) => SD.store.set("board-" + x.id, v) });
       const missing = () => x.need.filter(([a, b]) => !wb.has(a, b));
       const worked = (r) => h("div.say", null, h("p", null, h("strong", null, r.ok ? "That's it, first time. " : "What it needs, and why:")), h("ul", null, x.need.map(([a, b, why]) => h("li", null, h("strong", null, `${a} to ${b}. `), rich(why)))), h("p", null, rich(x.point)));
       const finish = (r) => {

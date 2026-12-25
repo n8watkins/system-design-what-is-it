@@ -17,14 +17,24 @@
         h("h1", null, "Starting check"),
         h("p.lede", null, "Eight short questions, from basic to hard. You get no help and no feedback until the end."),
         h("p", null, "Answer the way you'd say it out loud. Two or three sentences is plenty, and \"I don't know\" is a useful answer."),
-        h("button.go", { type: "button", onclick: () => ask(0) }, "Start"),
+        h(
+          "div.row",
+          null,
+          h("button.go", { type: "button", onclick: start }, "Start"),
+          saved().ratings ? h("button", { type: "button", onclick: () => (SD.store.set("check", { again: null }), report()) }, "Keep my last report") : null,
+        ),
       );
+    }
+    async function start(e) {
+      await SD.store.steady(e.currentTarget);
+      if (body.isConnected) resume(true); // it may have been taken on another device
     }
     function ask(i) {
       if (i >= list.length) return finish();
       const box = SD.answerBox({ id: `check-${i}`, label: list[i].q });
       const note = h("p.small.quiet", { role: "status" });
       let sent = false;
+      box.field.value ||= saved().answers?.[i] || "";
       async function go(knows) {
         if (sent) return;
         sent = true;
@@ -35,14 +45,15 @@
           return box.field.focus();
         }
         SD.undraft(box.field);
-        SD.store.set("check", { answers: { ...(saved().answers || {}), [i]: knows ? text : "" } });
+        // What they typed still counts when they press "I don't know". The marks say what it's worth.
+        SD.store.set("check", { answers: { ...(saved().answers || {}), [i]: text } });
         ask(i + 1);
       }
       SD.swap(body,
         h("div.lamps", { role: "img", "aria-label": `Question ${i + 1} of ${list.length}` }, list.map((_, k) => h("span.lamp" + (k < i ? ".on" : k === i ? ".half" : "")))),
         h("h1", null, `Question ${i + 1} of ${list.length}`),
         box.el,
-        h("div.row", null, h("button.go", { type: "button", onclick: () => go(true) }, i + 1 < list.length ? "Next" : "Finish"), h("button", { type: "button", onclick: () => go(false) }, "I don't know"), box.mic),
+        h("div.row", null, h("button.go", { type: "button", onclick: () => go(true) }, i + 1 < list.length ? "Next" : "Finish"), h("button", { type: "button", onclick: () => go(false) }, "I don't know"), box.mic, h("button.plain", { type: "button", onclick: () => box.read().then(() => (i ? ask(i - 1) : intro())) }, "Back")),
         note,
       );
       box.field.focus({ preventScroll: true });
@@ -80,8 +91,8 @@ Reply with only a JSON array of ${list.length} objects in order: {"rating": "sol
       const got = {};
       SD.swap(body,
         h("h1", null, "Mark your answers"),
-        h("p", null, why ? why + " Mark yourself, or ask Claude again. " : "", "Tick each point you made. Be strict: this decides what you study first."),
-        why && SD.coach.ready ? h("p", null, h("button", { type: "button", onclick: finish }, "Ask Claude again")) : null,
+        h("p", null, SD.coach.sorry(why), "Tick each point you made. Be strict: this decides what you study first."),
+        SD.coach.again(why, finish),
         list.map((q, i) =>
           h(
             "section.stack-gap.marking",
@@ -99,16 +110,17 @@ Reply with only a JSON array of ${list.length} objects in order: {"rating": "sol
       return share >= 0.7 ? "solid" : share >= 0.3 ? "shaky" : "missing";
     };
     function save(ratings) {
-      SD.store.set("check", { ratings, date: SD.today() });
+      SD.store.set("check", { ratings, date: SD.today(), again: null });
       report();
     }
     function report() {
       const { ratings } = saved();
-      const next = SD.nextLesson();
+      const next = SD.next();
+      const weak = Object.values(ratings).some((r) => r.rating !== "solid");
       const of = (kind) => list.map((q, i) => ({ q, i, r: ratings[i] })).filter((x) => x.r?.rating === kind);
       SD.swap(body,
         h("h1", null, "Where you are"),
-        h("p.lede", null, `${of("solid").length} solid, ${of("shaky").length} shaky, ${of("missing").length} missing. The course now starts with what's missing.`),
+        h("p.lede", null, `${of("solid").length} solid, ${of("shaky").length} shaky, ${of("missing").length} missing. ${weak ? "The course now starts with your weakest areas." : "So the course keeps its usual order."}`),
         ["missing", "shaky", "solid"].map((kind) =>
           of(kind).length
             ? h(
@@ -119,17 +131,20 @@ Reply with only a JSON array of ${list.length} objects in order: {"rating": "sol
               )
             : null,
         ),
-        h("div.row", null, next ? h("a.button.go", { href: "#lesson-" + next.id }, `Start: ${next.lesson.title}`) : null, h("button", { type: "button", onclick: () => (SD.store.set("check", { ratings: null, answers: null }), intro()) }, "Take the check again")),
+        h("div.row", null, next ? h("a.button.go", { href: "#" + next.hash }, `${next.begun ? "Carry on" : "Next"}: ${next.title}`) : null, h("button", { type: "button", onclick: () => (SD.store.restart("check", { answers: null, again: true }), intro()) }, "Take the check again")),
       );
+      scrollTo(0, 0);
     }
 
-    if (saved().ratings) report();
-    else {
+    /** Goes on where they were. The last report stays until there's a new one. */
+    function resume(begin) {
+      if (saved().ratings && !saved().again) return report();
       const n = Object.keys(saved().answers || {}).length;
       if (n >= list.length) finish(); // they left before the marks came
-      else if (n) ask(n);
+      else if (n || begin) ask(n);
       else intro();
     }
+    resume();
     return h("section.band", null, body);
   });
 }

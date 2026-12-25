@@ -32,31 +32,44 @@
       closed = true;
       buttons.forEach((b, k) => {
         b.disabled = true;
-        if (order[k].item.right) b.classList.add("right");
+        if (!order[k].item.right) return;
+        b.classList.add("right");
+        b.append(h("span.visually-hidden", null, " This is the right answer."));
       });
       pass?.remove();
+      say.removeAttribute("aria-live"); // it takes the focus instead
       SD.swap(say, h("div.say", null, h("p", null, h("strong", null, ok === 1 ? "Right first time." : ok ? "Right." : "The answer is the one with the lamp lit.")), paras(question.why)));
-      if (!quiet) onanswer?.({ ok: ok === 1, tries, shown: !ok });
+      if (quiet) return;
+      SD.peek(say, true);
+      onanswer?.({ ok: ok === 1, tries, shown: !ok });
+    }
+    function cross(button) {
+      button.classList.add("wrong");
+      button.disabled = true;
+    }
+    function hint(tone, start, words, more) {
+      if (pass) pass.textContent = "Show me the answer";
+      SD.swap(say, h("div.say" + tone, null, h("p", null, h("strong", null, start), rich(words)), more ? h("p", null, more) : null));
+      SD.peek(say);
     }
     function pick(button, item) {
       if (closed) return;
       tries++;
       if (item.right) return finish(tries);
-      button.classList.add("wrong");
-      button.disabled = true;
+      cross(button);
       if (tries >= 2 || buttons.length <= 2) return finish(0);
-      SD.swap(say, h("div.say.bad", null, h("p", null, h("strong", null, "Not that one. "), rich(item.hint || "Try again."))));
+      hint(".bad", "Not that one. ", item.hint || "Try again.");
     }
     function stuck() {
-      const hint = question.hint || order.find(({ item }) => !item.right)?.item.hint;
-      if (tries === 0 && hint) {
-        tries = 1;
-        SD.swap(say, h("div.say", null, h("p", null, h("strong", null, "A hint. "), rich(hint)), h("p", null, "Now have a go. A wrong guess teaches more than no guess.")));
-        pass.textContent = "Show me the answer";
-      } else {
+      // Without a hint of its own, a question loses one wrong choice, and that choice's reply is the hint.
+      const k = order.findIndex(({ item }) => !item.right && item.hint);
+      if (tries || (!question.hint && (k < 0 || buttons.length <= 2))) {
         tries++;
-        finish(0);
+        return finish(0);
       }
+      tries = 1;
+      if (!question.hint) cross(buttons[k]);
+      hint("", question.hint ? "A hint. " : "It isn't the red one. ", question.hint || order[k].item.hint, "Now have a go. A wrong guess teaches more than no guess.");
     }
     const el = h("div.question.stack-gap", null, h("p.ask", null, rich(question.q)), h("div.choices", { role: "group", "aria-label": question.q }, buttons), pass, say);
     if (saved) {
@@ -111,7 +124,7 @@
               role: "button",
               tabindex: 0,
               "data-no": no,
-              onclick: () => pick(no),
+              onclick: () => String(getSelection()) || pick(no), // marking text to read it isn't an answer
               onkeydown: (e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
@@ -127,64 +140,71 @@
     return h("figure.listing", null, h("figcaption", null, h("span", null, x.name), SD.cite(ref)), h("div.lines", null, rows), skip);
   };
 
-  const VERDICTS = { well: ["Does it well", "on"], partly: ["Does part of it", "warn"], skips: ["Skips it", "bad"] };
+  const VERDICTS = { well: ["This code does it well", "on"], partly: ["This code does part of it", "warn"], skips: ["This code skips it", "bad"] };
   SD.verdict = (kind) => h("p.verdict", null, h("span.lamp." + (VERDICTS[kind]?.[1] || "on")), h("strong", null, VERDICTS[kind]?.[0] || kind));
 
   /** "Point at the line." question: { ref, q, right: [lines], hint, why, verdict, gave } */
   SD.point = (question, { saved, onanswer } = {}) => {
     const box = h("div.question.stack-gap");
     const touch = matchMedia("(pointer: coarse)").matches; // lines are thin, so a tap selects and a button confirms
+    const say = h("div", { "aria-live": "polite" });
+    const sure = h("button.go", { type: "button", hidden: true });
+    const pass = h("button.plain", { type: "button", onclick: () => (tries ? finish(false) : ((tries = 1), hint("", "A hint. "))) }, "I don't know yet");
+    const missed = [];
     let tries = 0;
-    let missed = [];
-    function draw(open) {
-      const say = h("div", { "aria-live": "polite" });
-      if (open) {
-        const sure = h("button.go", { type: "button", hidden: true });
-        const listing = SD.listing(question.ref, {
-          pick: !touch
-            ? pick
-            : (no) => {
-                listing.querySelector(".chosen")?.classList.remove("chosen");
-                listing.querySelector(`[data-no="${no}"]`).classList.add("chosen");
-                sure.hidden = false;
-                sure.textContent = `Choose line ${no}`;
-                sure.onclick = () => pick(no);
-              },
-          skip: h("div.sure", null, sure),
-        });
-        for (const no of missed) listing.querySelector(`[data-no="${no}"]`)?.classList.add("missed");
-        if (missed.length) say.append(h("div.say.bad", null, h("p", null, h("strong", null, `Not line ${missed[missed.length - 1]}. `), rich(question.hint))));
-        const pass = h("button.plain", { type: "button", onclick: () => (missed.length || tries ? finish(false) : hint(say, pass)) }, missed.length ? "Show me the line" : "I don't know yet");
-        SD.swap(box, h("p.ask", null, rich(question.q)), h("p.quiet.small", null, touch ? "Tap a line, then confirm it." : "Choose a line."), listing, say, pass);
-      } else {
-        SD.swap(box,
-          h("p.ask", null, rich(question.q)),
-          SD.listing(question.ref, { lines: question.right }),
-          h("div.say", null, paras(question.why)),
-          question.verdict ? SD.verdict(question.verdict) : null,
-          question.gave ? h("div", null, h("h4", null, "What it gave up"), paras(question.gave)) : null,
-        );
-      }
+    let listing;
+
+    function choose(no) {
+      drop();
+      if (missed.includes(no)) return;
+      listing.querySelector(`[data-no="${no}"]`).classList.add("chosen");
+      sure.hidden = false;
+      sure.textContent = `Choose line ${no}`;
+      sure.onclick = () => pick(no);
     }
-    function hint(say, pass) {
-      tries = 1;
-      SD.swap(say, h("div.say", null, h("p", null, h("strong", null, "A hint. "), rich(question.hint))));
-      pass.textContent = "Show me the line";
+    function drop() {
+      sure.hidden = true;
+      listing.querySelector(".chosen")?.classList.remove("chosen");
     }
     function pick(no) {
+      if (missed.includes(no)) return; // the second half of a double click
       tries++;
       if (question.right.includes(no)) return finish(true);
       missed.push(no);
       if (missed.length >= 2) return finish(false);
-      draw(true);
-      box.querySelector(`[data-no="${no}"]`)?.focus();
+      drop();
+      listing.querySelector(`[data-no="${no}"]`).classList.add("missed");
+      hint(".bad", `Not line ${no}. `);
+    }
+    function hint(tone, start) {
+      pass.textContent = "Show me the line";
+      SD.swap(say, h("div.say" + tone, null, h("p", null, h("strong", null, start), rich(question.hint))));
+      SD.peek(say);
+    }
+    function answer({ ok, shown }) {
+      const [first, ...rest] = [].concat(question.why);
+      const line = `It was line ${question.right.join(" or ")}. `;
+      const start = ok ? "Right first time. " : !shown ? "Right. " : /^Line \d/.test(first) ? "Here's the answer. " : line;
+      const told = h("div.say", null, h("p", null, h("strong", null, start), rich(first)), paras(rest));
+      SD.swap(box,
+        h("p.ask", null, rich(question.q)),
+        SD.listing(question.ref, { lines: question.right }),
+        told,
+        question.verdict ? SD.verdict(question.verdict) : null,
+        question.gave ? h("div", null, h("h4", null, "What it gave up"), paras(question.gave)) : null,
+      );
+      return told;
     }
     function finish(ok) {
-      draw(false);
-      onanswer?.({ ok: ok && tries === 1, tries, shown: !ok });
+      const r = { ok: ok && tries === 1, tries, shown: !ok };
+      SD.peek(answer(r), true);
+      onanswer?.(r);
     }
-    if (saved) draw(false);
-    else draw(true);
+    if (saved) answer(saved);
+    else {
+      listing = SD.listing(question.ref, { pick: touch ? choose : pick, skip: h("div.sure", null, sure) });
+      SD.swap(box, h("p.ask", null, rich(question.q)), h("p.quiet.small", null, touch ? "Tap a line, then confirm it." : "Choose a line."), listing, say, pass);
+    }
     return box;
   };
 
@@ -207,7 +227,7 @@
   /** A box to answer in, with a microphone where the browser has one.
       read() stops the microphone, waits for the last words, and gives the whole answer. */
   SD.answerBox = ({ id, label, rows = 5, placeholder } = {}) => {
-    const field = SD.draft(h("textarea", { id, rows, placeholder }));
+    const field = SD.draft(h("textarea", { id, rows, placeholder, maxlength: 8000 })); // a pasted log would be too big to save
     const mic = h("button", { type: "button", hidden: true }, "Speak");
     const live = h("p.quiet.small", { hidden: true });
     let on = false;
@@ -225,7 +245,7 @@
     ears.add(show);
     SD.onleave(() => {
       ears.delete(show);
-      if (on) ear?.stop().catch(() => {});
+      if (ear?.active()) ear.stop().catch(() => {}); // whichever box it was for
       release?.();
     });
     mic.addEventListener("click", () => {

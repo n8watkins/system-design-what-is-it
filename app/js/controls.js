@@ -14,7 +14,7 @@
     const hand = s("line.hand", { x1: cx, y1: cy - 14, x2: cx, y2: cy - 42 });
     const nums = stops.map((v, i) => {
       const [x, y] = at(angle(i), 84);
-      return s("text.num", { x, y, onclick: () => set(v) }, v + "×");
+      return s("text.num", { x, y }, v + "×");
     });
     const ticks = stops.map((_, i) => {
       const [x1, y1] = at(angle(i), 57);
@@ -52,8 +52,8 @@
       if (changed && !quiet) onchange?.(stops[i]);
     }
     const nearest = (v) => stops.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(stops[best] - v) ? i : best), 0);
+    let box; // where the dial was when it was taken hold of. The page may move under the finger.
     function aim(e) {
-      const box = svg.getBoundingClientRect();
       const x = ((e.clientX - box.left) / box.width) * 204 - cx;
       const y = ((e.clientY - box.top) / box.height) * 176 - cy;
       if (Math.hypot(x, y) < 8) return;
@@ -62,8 +62,8 @@
     }
     svg.addEventListener("pointerdown", (e) => {
       svg.classList.add("byhand"); // no focus ring for someone using a mouse or a finger
-      if (e.target.classList.contains("num")) return;
       svg.setPointerCapture(e.pointerId);
+      box = svg.getBoundingClientRect();
       aim(e);
     });
     svg.addEventListener("pointermove", (e) => svg.hasPointerCapture(e.pointerId) && aim(e));
@@ -170,7 +170,9 @@
   SD.scope = (series, { points = 120, max = 10, unit = "" } = {}) => {
     const data = Object.fromEntries(series.map(([id]) => [id, []]));
     const lines = Object.fromEntries(series.map(([id, , color]) => [id, s("polyline", { stroke: color })]));
-    const top = h("b");
+    /** The next round number: 1, 2, 5, 10, 20 and so on. */
+    const nice = (peak) => [1, 2, 5].flatMap((m) => [0, 1, 2, 3, 4, 5].map((p) => m * 10 ** p)).sort((a, b) => a - b).find((n) => n >= peak) || peak;
+    const top = h("b", null, SD.num(nice(max)) + unit);
     const svg = s("svg", { viewBox: `0 0 ${points} 100`, preserveAspectRatio: "none", "aria-hidden": "true" }, Object.values(lines));
     const el = h(
       "figure.scope",
@@ -187,9 +189,9 @@
           if (data[id].length > points) data[id].shift();
           peak = Math.max(peak, ...data[id]);
         }
-        const nice = [1, 2, 5].flatMap((m) => [0, 1, 2, 3, 4, 5].map((p) => m * 10 ** p)).sort((a, b) => a - b).find((n) => n >= peak) || peak;
-        top.textContent = SD.num(nice) + unit;
-        for (const [id] of series) lines[id].setAttribute("points", data[id].map((v, i) => `${points - data[id].length + i},${98 - (94 * v) / nice}`).join(" "));
+        const high = nice(peak);
+        top.textContent = SD.num(high) + unit;
+        for (const [id] of series) lines[id].setAttribute("points", data[id].map((v, i) => `${points - data[id].length + i},${98 - (94 * v) / high}`).join(" "));
       },
       clear() {
         for (const [id] of series) {

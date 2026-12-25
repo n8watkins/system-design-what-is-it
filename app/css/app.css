@@ -58,6 +58,7 @@ img, svg { max-width: 100%; }
 .top nav a { font: 600 16px/1 var(--display); color: var(--ink); text-decoration: none; padding: 14px 0; display: inline-flex; align-items: center; gap: 8px; }
 .top nav a::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--ink); background: transparent; }
 .top nav a[aria-current="page"]::before { background: var(--lamp); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lamp) 55%, transparent); }
+.top nav .count { min-width: 22px; padding: 4px 6px 3px; border-radius: 11px; background: var(--ink); color: var(--panel); font: 700 14px/1 var(--display); text-align: center; }
 .top nav a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 claude-header { --claude-background: transparent; --claude-color: var(--ink); display: contents; }
 
@@ -101,6 +102,7 @@ label.field { display: grid; gap: 6px; font-weight: 600; font-family: var(--disp
 .choices button:disabled { opacity: 1; }
 .choices button:disabled:not(.right):not(.wrong) { opacity: 0.55; }
 
+.say, .turn { scroll-margin-block: 84px 20px; }
 .say { border-radius: 6px; padding: 15px 18px; background: color-mix(in srgb, var(--panel) 42%, var(--sheet)); max-width: 760px; }
 .say.bad { background: var(--fault-ground); }
 .say > strong:first-child { font-family: var(--display); font-size: 18px; }
@@ -221,6 +223,7 @@ label.field { display: grid; gap: 6px; font-weight: 600; font-family: var(--disp
 .scope figcaption b { color: var(--plate-ink); font-weight: 600; }
 .scope { margin-inline: 0; }
 .scope polyline { fill: none; stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.notes { margin-top: 16px; }
 .status { font: 600 18px/1.35 var(--display); margin: 14px 0 0; min-height: 2.7em; max-width: 70ch; }
 
 @media (max-width: 760px) {
@@ -240,10 +243,12 @@ label.field { display: grid; gap: 6px; font-weight: 600; font-family: var(--disp
 .hero { padding-top: clamp(26px, 3.6vw, 48px); }
 .hero-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 48px; align-items: center; margin-bottom: clamp(18px, 2.4vw, 30px); }
 .hero-words > * + * { margin-top: 14px; }
+.hero-words .stack-gap > * + * { margin-top: 10px; }
+.hero-words .small { max-width: 52ch; }
 .hero .rig-desk { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 760px) {
   .hero-top { grid-template-columns: minmax(0, 1fr); }
-  .hero-dial { justify-self: center; }
+  .hero-dial .status { min-height: 5.4em; }
 }
 
 /* ---------- a lesson ---------- */
@@ -277,6 +282,7 @@ label.field { display: grid; gap: 6px; font-weight: 600; font-family: var(--disp
 .goals li { display: flex; gap: 13px; align-items: baseline; }
 .goals .lamp { transform: translateY(3px); }
 .goals li + li { margin-top: 9px; }
+.tally:empty { display: none; }
 .sketch { margin: 0 0; padding: clamp(16px, 2.2vw, 26px); background: var(--panel); border-radius: 10px; border: 2px solid var(--ink); }
 .sketch figcaption { margin-bottom: 16px; max-width: 62ch; }
 .words { display: grid; gap: 12px; width: 100%; max-width: 760px; }
@@ -300,11 +306,11 @@ details[open] > .words { margin-bottom: 28px; }
 .line i.str { color: light-dark(#7a3d00, #f0bd86); }
 .line b { font-weight: 600; color: var(--flow-ink); }
 .line.can { cursor: pointer; }
-.line.can:hover, .line.can:focus-visible { background: color-mix(in srgb, var(--lamp) 45%, var(--raised)); color: light-dark(var(--ink), #fff); outline-offset: -3px; border-radius: 0; }
+.line.can:hover, .line.can:focus-visible { background: light-dark(#fff3c4, #57480f); outline-offset: -3px; border-radius: 0; }
 .line.lit { background: light-dark(#ffeaa3, #57480f); }
 .line.lit .no { color: inherit; font-weight: 600; }
-.line.missed { background: var(--fault-ground); }
-.line.chosen { background: color-mix(in srgb, var(--lamp) 45%, var(--raised)); color: light-dark(var(--ink), #fff); }
+.line.missed, .line.missed:hover, .line.missed:focus-visible { background: var(--fault-ground); box-shadow: inset 5px 0 0 var(--fault); cursor: default; }
+.line.chosen { background: light-dark(#ffeaa3, #57480f); }
 .listing .sure { position: sticky; bottom: 12px; display: flex; justify-content: center; }
 .listing .sure button { margin: 0 0 12px; }
 @media (pointer: coarse) { .line.can { padding-block: 4px; } }
@@ -340,6 +346,12 @@ table.rows tr.bad td { color: #ff8d7c; }
 .wb-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .wb-chips button { font-size: 16px; padding: 8px 13px; min-height: 44px; }
 .wb-tools { min-height: 46px; display: flex; align-items: center; }
+/* On a phone the bar sits under the drawing and stays on the screen, so it's in reach of the box they just tapped. */
+@media (max-width: 900px) {
+  .wb { display: flex; flex-direction: column; }
+  .wb-tools { order: 1; position: sticky; bottom: 0; z-index: 2; margin-inline: calc(-1 * var(--gutter)); padding: 8px var(--gutter); background: var(--sheet); }
+  .wb-tools:has(.row:empty) { visibility: hidden; }
+}
 .wb-tools .row:empty { display: none; }
 .wb-empty { font: 500 16px/1 var(--body); fill: var(--soft); }
 .wb-form { display: flex; gap: 8px; max-width: 420px; }
@@ -394,7 +406,6 @@ table.rows tr.bad td { color: #ff8d7c; }
 .window.half { background: linear-gradient(90deg, #ffe07a 50%, light-dark(#dfe9e3, #cfe0d6) 50%); color: #0f211a; }
 .window.on em, .window.warn em, .window.half em { color: #0f211a; font-weight: 700; }
 .window.big { border: 2px solid var(--panel); }
-.today { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 30px 48px; margin-top: 44px; }
 .today h3 { margin-bottom: 8px; }
 .plainlist { list-style: none; padding: 0; }
 .plainlist li + li { margin-top: 10px; }
@@ -480,4 +491,14 @@ table.rows tr.bad td { color: #ff8d7c; }
 @media (max-width: 430px) {
   .top nav { display: grid; grid-template-columns: repeat(4, auto); }
   .top nav a { flex-direction: column; gap: 6px; padding: 8px 0; min-width: 44px; }
+}
+
+/* Windows high contrast takes away background colors, and lamps and switches are made of them. */
+@media (forced-colors: active) {
+  .lamp.on, .lamp.half, .lamp.warn, .lamp.part, .lamp.bad, .switch[aria-checked="true"] .track, .segment button[aria-pressed="true"], .choices button.right::before, .pips .on, .window.on { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .lamp.half, .lamp.part { background: linear-gradient(90deg, Highlight 50%, Canvas 50%); }
+  .switch .track::after { forced-color-adjust: none; background: ButtonText; }
+  .switch[aria-checked="true"] .track::after { background: HighlightText; }
+  .line.lit, .line.missed, .line.chosen { outline: 2px solid Highlight; outline-offset: -2px; }
+  .line.missed { outline-style: dashed; }
 }

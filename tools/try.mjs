@@ -51,13 +51,17 @@ async function open(width, theme, hash) {
   page.setDefaultTimeout(6000);
   page.wrong = await listen(page);
   await page.goto(home + "#" + hash);
+  await settle(page);
+  return page;
+}
+/** Every fresh page is told to complain about mistakes in a drawing, and to keep its menus out of the pictures. */
+async function settle(page) {
   await page.evaluate(() => {
     const told = new Set();
     SD.strict = (what) => told.has(what) || (told.add(what), console.error(what));
   });
-  await page.addStyleTag({ content: ".top, .rail, .lesson > nav { position: static !important; }" }); // or they cover the pictures
+  await page.addStyleTag({ content: ".top, .rail, .lesson > nav { position: static !important; }" });
   await page.waitForTimeout(600);
-  return page;
 }
 
 /** Draws every board in the lesson at one width and lists what's wrong with the drawing. */
@@ -165,8 +169,18 @@ async function walk(width, theme, withPlay) {
   const whole = (t) => new RegExp("^\\s*" + plain(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+") + "\\s*$");
   const choose = (scope, q) => scope.locator(".choices button", { hasText: whole(q.choices.find((c) => c.right).text) }).first().click();
   let at = "the start";
+  const past = async () => {
+    const skip = page.locator("#step-try button", { hasText: "Skip to the explanation" });
+    if (await skip.count()) await skip.click();
+  };
+  /** Someone may leave between answering and pressing on, so each step is answered, reloaded, and only then left. */
   const next = async (step) => {
-    await page.locator(`#step-${step} .foot button.go`).click();
+    await page.reload();
+    await settle(page);
+    if (step === "try") await past();
+    const on = page.locator(`#step-${step} .foot button.go`);
+    if (!(await on.count())) throw new Error("it was answered, and after a reload there was no way on");
+    await on.click();
     await page.waitForTimeout(350);
   };
   try {
@@ -178,8 +192,7 @@ async function walk(width, theme, withPlay) {
     await page.waitForTimeout(400);
     await shoot(page, `${tag}-2-try`, "#step-try");
     if (withPlay) problems.push(...(await play(page)));
-    const skip = page.locator("#step-try button", { hasText: "Skip to the explanation" });
-    if (await skip.count()) await skip.click();
+    await past();
     await next("try");
     at = "why it works";
     await shoot(page, `${tag}-3-why`, "#step-why");

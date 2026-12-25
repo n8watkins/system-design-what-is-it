@@ -9,6 +9,7 @@ Read from the pages themselves on 2026-12-24. Use only these for product limits.
 - Up to six simultaneous connections per Worker invocation.
 - "Each individual D1 database is inherently single-threaded, and processes queries one at a time." "If your average query takes 1 ms, you can run at most 1,000 queries per second." "If your average query takes 100 ms, you can run at most 10 queries per second."
 - "A database that receives too many concurrent requests will first attempt to queue them. If the queue becomes full, the database will return an "overloaded" error."
+- "Note that the 10 GB limit of a D1 database cannot be further increased." At the limit the error is "Exceeded maximum DB size.", with the advice "Delete data rows from the database, or shard your data into multiple databases." (…/d1/observability/debug-d1/, read 2026-12-25). The pages don't say whether reads and deletes still work then.
 ## D1 pricing — https://developers.cloudflare.com/d1/platform/pricing/
 - Free: 5 million rows read and 100,000 rows written a day, 5 GB. Paid: first 25 billion rows read a month, then $0.001 per million; first 50 million rows written a month, then $1.00 per million; first 5 GB, then $0.75 per GB-month.
 ## D1 read replication — https://developers.cloudflare.com/d1/best-practices/read-replication/
@@ -20,6 +21,8 @@ Read from the pages themselves on 2026-12-24. Use only these for product limits.
 - Dead letter queue (…/queues/configuration/dead-letter-queues/): "Without a DLQ configured, messages that reach the retry limit are deleted permanently." "Messages delivered to a DLQ without an active consumer will persist for four (4) days before being deleted from the queue."
 ## Workers — https://developers.cloudflare.com/workers/platform/limits/
 - 128 MB memory. Six connections at once waiting for response headers. Subrequests per invocation: 50 free, 10,000 paid. CPU per request: 10 ms free; 30 s default on paid, up to 5 min. Free plan 100,000 requests a day. Cron triggers per account: 5 free, 1,000 paid. Cron, queue consumer and Durable Object alarm wall time: 15 minutes.
+- "Workers scale automatically across the Cloudflare global network. There is no general limit on requests per second." (read 2026-12-25)
+- "there is no guarantee that any two user requests will be routed to the same or a different instance of your Worker"; one copy "may handle multiple requests including concurrent requests". https://developers.cloudflare.com/workers/reference/how-workers-works/ (read 2026-12-25)
 ## Cron triggers — https://developers.cloudflare.com/workers/configuration/cron-triggers/
 - UTC. "Scheduled invocations can be missed until propagation completes" after a change (up to 15 minutes). The page says nothing about late or duplicate runs.
 ## Email Service — https://developers.cloudflare.com/email-service/platform/limits/ and …/platform/pricing/

@@ -1,4 +1,4 @@
-/* The base every other script uses: building elements, saving progress, and routing.
+/* The base every other script uses: building elements, and showing pages.
    Everything hangs off one global, SD. */
 {
   const SD = (window.SD = window.SD || {});
@@ -108,108 +108,7 @@
     };
   };
 
-  /* ---------- progress ----------
-     One small document per lesson, per interview, and so on. It is kept in this
-     browser, and also in the page's own database where there is one, so it
-     follows the learner to other devices and a later Claude session can read it. */
-
-  const PREFIX = "sd:";
-  const docs = {};
-  const listeners = new Set();
-  let remote = null; // the database collection, once known
-  const waiting = new Map();
-  const writing = new Set();
-  let cleared = 0; // when the learner last started the whole course again
-
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith(PREFIX)) docs[k.slice(PREFIX.length)] = JSON.parse(localStorage.getItem(k));
-    }
-  } catch {
-    /* storage is blocked: progress lasts for this visit only */
-  }
-  if (docs.cleared) (cleared = docs.cleared.t), delete docs.cleared;
-
-  function keep(id, what = docs[id]) {
-    try {
-      localStorage.setItem(PREFIX + id, JSON.stringify(what));
-    } catch {
-      /* same */
-    }
-  }
-  function forget(id) {
-    delete docs[id];
-    try {
-      localStorage.removeItem(PREFIX + id);
-    } catch {
-      /* same */
-    }
-  }
-  const plain = (v) => v && typeof v === "object" && !Array.isArray(v);
-  /** Two copies of one document, from two devices. The newer answer wins, and nothing
-      that only one of them has is lost. */
-  function join(a, b) {
-    const [old, late] = (a.t || 0) <= (b.t || 0) ? [a, b] : [b, a];
-    const out = { ...old, ...late };
-    for (const k of Object.keys(out)) if (plain(old[k]) && plain(late[k])) out[k] = { ...old[k], ...late[k] };
-    return out;
-  }
-  async function push(id) {
-    waiting.delete(id);
-    if (!remote || writing.has(id) || !docs[id]) return;
-    writing.add(id);
-    const sent = docs[id].t;
-    try {
-      await remote.doc(id).set(JSON.parse(JSON.stringify(docs[id])));
-    } catch (e) {
-      if (e?.code === "invalid_argument" || e?.code === "revoked" || e?.code === "not_granted") remote = null;
-    }
-    writing.delete(id);
-    if (docs[id] && docs[id].t !== sent) later(id);
-  }
-  function later(id) {
-    clearTimeout(waiting.get(id));
-    waiting.set(id, setTimeout(() => push(id), 900));
-  }
-  // Someone who leaves straight after an answer shouldn't lose it.
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) return;
-    for (const [id, timer] of [...waiting]) clearTimeout(timer), push(id);
-  });
-
-  SD.store = {
-    get: (id) => docs[id] || {},
-    all: () => docs,
-    /** Merges a change into a document and saves it. */
-    set(id, change) {
-      docs[id] = { ...(docs[id] || {}), ...change, t: Date.now() };
-      keep(id);
-      later(id);
-      for (const fn of listeners) fn(id);
-    },
-    onchange(fn) {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
-    },
-    where: () => (remote ? "account" : "browser"),
-    /** Forgets everything here and in the database. The time is written down, so that a copy
-        on another device doesn't bring the old answers back. */
-    async clear() {
-      for (const timer of waiting.values()) clearTimeout(timer);
-      waiting.clear();
-      const ids = Object.keys(docs);
-      ids.forEach(forget);
-      cleared = Date.now();
-      keep("cleared", { t: cleared });
-      for (const fn of listeners) fn("*");
-      for (let i = 0; writing.size && i < 50; i++) await new Promise((r) => setTimeout(r, 100));
-      if (!remote) return;
-      await remote.doc("cleared").set({ t: cleared }).catch(() => {});
-      for (const id of ids) await remote.doc(id).delete().catch(() => {});
-    },
-  };
-
+  /** Something claude.ai gives a page, such as a database or Claude's answers. Null when it isn't there. */
   SD.use = async (name) => {
     try {
       return window.claude?.use ? await window.claude.use(name) : null;
@@ -218,92 +117,12 @@
     }
   };
 
-  const first = (async () => {
-    const [db, user] = await Promise.all([SD.use("db"), SD.use("user")]);
-    const uid = db && user ? await user.id() : null;
-    if (!uid) return;
-    const mine = db.collection("data/users/" + uid);
-    let snap;
-    try {
-      snap = await mine.get();
-    } catch {
-      return;
-    }
-    remote = mine;
-    let changed = false;
-    const there = new Set();
-    const mark = snap.docs.find((d) => d.id === "cleared")?.data().t || 0;
-    if (cleared > mark) remote.doc("cleared").set({ t: cleared }).catch(() => {});
-    if (mark > cleared) (cleared = mark), keep("cleared", { t: mark });
-    const old = (x) => (x.t || 0) < cleared;
-    for (const id of Object.keys(docs)) if (old(docs[id])) forget(id), (changed = true);
-    for (const d of snap.docs) {
-      const data = d.data();
-      if (d.id === "cleared") continue;
-      if (old(data)) {
-        remote.doc(d.id).delete().catch(() => {});
-        continue;
-      }
-      there.add(d.id);
-      const both = docs[d.id] ? join(docs[d.id], data) : { ...data };
-      const same = (x) => JSON.stringify(x) === JSON.stringify(both);
-      if (!same(docs[d.id])) {
-        docs[d.id] = both;
-        keep(d.id);
-        changed = true;
-      }
-      if (Object.keys(both).some((k) => JSON.stringify(both[k]) !== JSON.stringify(data[k]))) later(d.id);
-    }
-    if (!snap.metadata?.fromCache) for (const id of Object.keys(docs)) if (!there.has(id)) later(id);
-    if (!changed) return;
-    // A screen that listens draws itself again. Any other is drawn again, unless they've begun on it.
-    if (listeners.size) for (const fn of listeners) fn("*");
-    else if (SD.shown && !begun) SD.show();
-  })();
-  /** Resolves once the account's answers are here, or it's clear that they aren't coming soon. */
-  SD.store.ready = Promise.race([first.catch(() => {}), new Promise((r) => setTimeout(r, 5000))]);
-
-  /* Unsent text in any box with an id survives a reload. */
-  const drafts = {};
-  SD.draft = (field) => {
-    const id = "draft-" + field.id;
-    let saved = drafts[id];
-    try {
-      saved = saved ?? sessionStorage.getItem(PREFIX + id);
-    } catch {
-      /* no storage */
-    }
-    if (saved && !field.value) field.value = saved;
-    field.addEventListener("input", () => {
-      drafts[id] = field.value;
-      try {
-        sessionStorage.setItem(PREFIX + id, field.value);
-      } catch {
-        /* no storage */
-      }
-    });
-    return field;
-  };
-  SD.undraft = (field) => {
-    delete drafts["draft-" + field.id];
-    try {
-      sessionStorage.removeItem(PREFIX + "draft-" + field.id);
-    } catch {
-      /* no storage */
-    }
-  };
-  window.claude?.hot?.snapshot?.(() => ({ drafts, y: scrollY }));
-  window.claude?.hot?.ready?.((data) => {
-    Object.assign(drafts, data?.drafts || {});
-    if (data?.y) requestAnimationFrame(() => scrollTo(0, data.y));
-  });
-
   /* ---------- pages ---------- */
 
   const pages = {};
   let leave = [];
-  let begun = false;
-  for (const kind of ["pointerdown", "keydown", "wheel"]) document.addEventListener(kind, () => (begun = true), { capture: true, passive: true });
+  let begun = false; // they've done something here. Scrolling doesn't count
+  for (const kind of ["click", "input", "keydown"]) document.addEventListener(kind, () => (begun = true), { capture: true, passive: true });
   /** page("lesson", (rest) => element) shows for #lesson-<rest>. */
   SD.page = (name, draw) => (pages[name] = draw);
   /** Runs when the current page is left: stop simulations, timers and so on. */
@@ -330,5 +149,21 @@
     }
     SD.shown = true;
     begun = false;
+    SD.menu?.();
+  };
+  /** Draws the page again, unless they've begun to use it. */
+  SD.refresh = () => {
+    if (!SD.shown || begun) return;
+    const y = scrollY;
+    SD.show();
+    scrollTo(0, y);
+  };
+  /** Brings an answer or a hint into view when it landed off the screen. */
+  SD.peek = (el, focus) => {
+    if (focus) {
+      el.tabIndex = -1;
+      el.focus({ preventScroll: true });
+    }
+    el.scrollIntoView({ block: "nearest", behavior: SD.reduced() ? "auto" : "smooth" });
   };
 }

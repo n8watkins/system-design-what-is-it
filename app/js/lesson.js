@@ -17,9 +17,13 @@
   /** Names a step. Lessons built on a standard example don't say "your code". */
   const named = (lesson, i, k) => (STEPS[i][0] === "code" && lesson.code.standard ? ["", "In code", "See it in code"][k] : STEPS[i][k]);
 
+  /** Answers to one more part of a step, beside those that are saved, from here or from another device. */
+  const beside = (lesson, field, mine) => ({ [field]: { ...SD.store.get("lesson-" + lesson.id)[field], ...mine } });
+
   const draw = {
     guess(lesson, saved, done) {
       const { scene, q, choices, why, hint } = lesson.guess;
+      if (saved.guess) queueMicrotask(() => done({}, true)); // they left before the next step
       return [paras(scene), SD.choice({ q, choices, why, hint }, { saved: saved.guess, onanswer: (r) => done({ guess: r }) })];
     },
 
@@ -31,25 +35,34 @@
         "ul.goals",
         null,
         goals.map(([id, text]) => {
-          lamps[id] = h("span.lamp" + (got[id] ? ".on" : ""));
+          lamps[id] = h("span.lamp" + (got[id] ? ".on" : ""), null, got[id] ? h("span.visually-hidden", null, "Done: ") : null);
           return h("li", null, lamps[id], h("span", null, rich(text)));
         }),
       );
       const over = () => goals.every(([g]) => got[g]);
-      const skip = saved.step > 2 || over() ? null : h("button.plain", { type: "button", onclick: () => done({ goals: { ...got } }) }, "Skip to the explanation");
+      // The list is above the simulation, and on a phone that's off the screen.
+      const count = h("p.tally", { role: "status" });
+      const tally = () => {
+        const left = goals.filter(([g]) => !got[g]);
+        if (left.length < goals.length) SD.swap(count, h("strong", null, left.length ? `${goals.length - left.length} of ${goals.length} done. ` : `All ${goals.length} done.`), left.length ? ["Still to do: ", rich(left[0][1])] : null);
+      };
+      tally();
+      const skip = saved.step > 2 || over() ? null : h("button.plain", { type: "button", onclick: () => done({}) }, "Skip to the explanation");
       const reach = (id) => {
         if (!lamps[id] || got[id]) return;
         got[id] = true;
         lamps[id].classList.add("on");
-        SD.store.set("lesson-" + lesson.id, { goals: { ...got } });
+        lamps[id].append(h("span.visually-hidden", null, "Done: "));
+        tally();
+        SD.store.set("lesson-" + lesson.id, beside(lesson, "goals", got));
         if (over()) {
           skip?.remove();
-          done({ goals: { ...got } });
+          done({});
         }
       };
       const rig = build(reach);
       if (over()) queueMicrotask(() => done({ goals: got }, true));
-      return [paras(intro), h("div", null, h("p", null, h("strong", null, "Make these happen:")), list), rig.el || rig, skip];
+      return [paras(intro), h("div", null, h("p", null, h("strong", null, "Make these happen:")), list), rig.el || rig, count, skip];
     },
 
     why(lesson, saved, done) {
@@ -81,9 +94,9 @@
             saved: answers[i],
             onanswer: (r) => {
               answers[i] = r;
-              SD.store.set("lesson-" + lesson.id, { code: { ...answers } });
+              SD.store.set("lesson-" + lesson.id, beside(lesson, "code", answers));
               open(i + 1);
-              if (all()) done({ code: { ...answers } });
+              if (all()) done({});
             },
           }),
         );
@@ -101,48 +114,47 @@
       const answers = [].concat(right);
       function reveal(result, quiet) {
         const plant = SD.plant(m);
+        const told = h("div.say", null, h("p", null, h("strong", null, result.ok ? "Right first time. " : result.shown ? `It's ${m.parts[answers[0]].name.toLowerCase()}. ` : "Right. ")), paras(why));
         const say = h(
           "div.stack-gap",
           null,
-          h("div.say", null, h("p", null, h("strong", null, result.ok ? "Right first time. " : result.shown ? `It's ${m.parts[answers[0]].name.toLowerCase()}. ` : "Right. ")), paras(why)),
+          told,
           h("p", null, h("strong", null, "Now turn the dial and check. "), "Then fix what broke and see what goes next."),
           plant.el,
           next?.length ? h("div", null, h("h3", null, "What you'd change, in order"), h("ol", null, next.map((n) => h("li", null, rich(n))))) : null,
         );
         SD.swap(box, h("p.ask", null, rich(q)), say);
-        if (!quiet) done({ load: result });
-        else queueMicrotask(() => done({ load: result }, true));
+        if (quiet) return queueMicrotask(() => done({ load: result }, true));
+        SD.peek(told, true);
+        done({ load: result });
       }
       if (saved.load) reveal(saved.load, true);
       else {
         const board = SD.board({ label: m.name, ...m.board });
         const ids = Object.keys(m.parts);
         for (const id of ids) board.set(id, { fill: undefined, sub: m.parts[id].what || "" });
+        const missed = new Set();
+        const pass = h("button.plain", { type: "button", onclick: () => (tries ? reveal({ ok: false, tries, shown: true }) : ((tries = 1), clue("", "A hint. ", hint))) }, "I don't know yet");
+        const clue = (tone, start, words) => {
+          pass.textContent = "Show me the answer";
+          SD.swap(after, h("div.say" + tone, null, h("p", null, h("strong", null, start), rich(words))));
+          SD.peek(after);
+        };
         board.pick(ids, (id) => {
+          if (missed.has(id)) return; // the second half of a double click
           tries++;
           if (answers.includes(id)) return reveal({ ok: tries === 1, tries, shown: false });
           if (tries >= 2) return reveal({ ok: false, tries, shown: true });
+          missed.add(id);
           board.set(id, { state: "ok" });
-          SD.swap(after, h("div.say.bad", null, h("p", null, h("strong", null, `Not ${m.parts[id].name.toLowerCase()}. `), rich(m.parts[id].no || hint))));
+          clue(".bad", `Not ${m.parts[id].name.toLowerCase()}. `, m.parts[id].no || hint);
         });
         box.append(
           h("p.ask", null, rich(q)),
           h("p.quiet.small", null, "Choose a part of the board."),
           h("div.rig", null, board.el),
           after,
-          h(
-            "button.plain",
-            {
-              type: "button",
-              onclick(e) {
-                if (tries) return reveal({ ok: false, tries, shown: true });
-                tries = 1;
-                SD.swap(after, h("div.say", null, h("p", null, h("strong", null, "A hint. "), rich(hint))));
-                e.currentTarget.textContent = "Show me";
-              },
-            },
-            "I don't know yet",
-          ),
+          pass,
         );
       }
       return [box];
@@ -150,7 +162,7 @@
 
     recall(lesson, saved, done) {
       const answers = { ...(saved.recall || {}) };
-      let cards = saved.cards;
+      let cards = saved.cards?.map((id, i) => (SD.recall.question(id) ? id : `${lesson.id}:${i}`)); // a lesson can be renamed
       if (!cards) {
         const old = SD.recall.earlier(lesson.id);
         cards = [`${lesson.id}:0`, `${lesson.id}:1`, old ? old.id : `${lesson.id}:2`];
@@ -170,10 +182,10 @@
             saved: answers[i],
             onanswer: (r) => {
               answers[i] = r;
-              SD.store.set("lesson-" + lesson.id, { recall: { ...answers } });
+              SD.store.set("lesson-" + lesson.id, beside(lesson, "recall", answers));
               SD.recall.mark(id, r.ok);
               open(i + 1);
-              if (all()) done({ recall: { ...answers } });
+              if (all()) done({});
             },
           }),
         );
@@ -221,7 +233,7 @@
 
     const lampOf = (i) => {
       const d = saved();
-      const n = d.done ? STEPS.length + 1 : d.step || 1;
+      const n = d.done && d.say ? STEPS.length + 1 : d.step || 1;
       return i + 1 < n ? "on" : i + 1 === n ? "half" : "";
     };
     function drawRail() {
@@ -247,7 +259,7 @@
       const foot = h("div.foot");
       let ready = false;
       const done = (change, quiet) => {
-        if (!quiet) SD.store.set(key, change);
+        if (!quiet && Object.keys(change).length) SD.store.set(key, change);
         if (ready) return;
         ready = true;
         const following = STEPS[i + 1];
@@ -283,19 +295,26 @@
     }
     function ending() {
       const { strength } = SD.standing(id);
-      const next = SD.nextLesson();
+      const next = SD.next();
       const weak = strength !== null && strength < 0.6;
       return h(
         "div.ending.stack-gap",
         null,
         h("h2", null, "Lesson done"),
-        h("p", null, weak ? "This one is still shaky. That's useful to know now and not in the interview. Its questions come back tomorrow." : "Its questions will come back in a few days, just before you'd forget them."),
-        h("div.row", null, next ? h("a.button.go", { href: "#lesson-" + next.id }, `Next: ${next.lesson.title}`) : null, h("a.button", { href: "#start" }, "Back to the course")),
-        h("button.plain", { type: "button", onclick: () => again() }, "Take this lesson again"),
+        h("p", null, weak ? "This one is still shaky. That's useful to know now and not in the interview. Its questions come back tomorrow." : "Its questions come back tomorrow, then after 3 days, a week and longer, just before you'd forget them."),
+        h("div.row", null, next ? h("a.button.go", { href: "#" + next.hash }, `${next.begun ? "Carry on" : "Next"}: ${next.title}`) : null, h("a.button", { href: "#start" }, "Back to the course")),
+        h(
+          "details.small",
+          null,
+          h("summary", null, "Take this lesson again"),
+          h("p", null, "This clears your answers in this lesson, and you start at the first guess. The lesson stays done, and its questions keep coming back."),
+          h("button", { type: "button", onclick: again }, "Clear my answers and start"),
+        ),
       );
     }
     function again() {
-      SD.store.set(key, { step: 1, done: null, guess: null, goals: null, code: null, load: null, recall: null, cards: null, exercise: null, say: null, half: null });
+      SD.store.restart(key, { step: 1, guess: null, goals: null, code: null, load: null, recall: null, cards: null, exercise: null, say: null, half: null });
+      if (SD.store.get("board-" + id).boxes) SD.store.restart("board-" + id, { boxes: null, lines: null, w: null });
       SD.show();
     }
 

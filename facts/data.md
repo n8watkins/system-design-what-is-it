@@ -18,6 +18,12 @@ Read from the pages themselves on 2026-12-24. Link only to these pages, and clai
 - **SQLite: OR terms and multi-column indexes.** Multi-column indexes only help when the WHERE terms are connected by AND.  
   "Multi-column indices only work if the constraint terms in the WHERE clause of the query are connected by AND."
 
+## https://www.sqlite.org/optoverview.html
+- **SQLite: skip-scan.** With an index on two columns and a question about the second one only, SQLite can try each value of the first in turn. It only does so after ANALYZE has run, and when there are many rows for each value (about 18 or more). Read on 2026-12-25.  
+  "a skip-scan is never used on a database that has not been analyzed"
+- **PostgreSQL 18: skip scan.** It does the same, and only with few values in the first column. https://www.postgresql.org/docs/18/indexes-multicolumn.html  
+  "generally only taken when there are so few distinct `x` values that the planner expects the scan to skip over most of the index"
+
 ## https://use-the-index-luke.com/sql/dml/insert
 - **Index write cost.** The number of indexes on a table is the most dominant factor for insert performance, and each index must be updated on insert.  
   "The number of indexes on a table is the most dominant factor for insert performance."

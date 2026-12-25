@@ -75,7 +75,7 @@
         tone: step.tone || "",
         then: () => {
           // Asked when the dot lands, because the part may have been fixed while it was on its way.
-          const u = model.parts[to] ? use(to) : 0;
+          const u = model.parts[to] && !model.parts[to].pays ? use(to) : 0;
           if (u > 1 && random() > 1 / u) {
             rig.board.set(to, { state: "full" });
             return;
@@ -95,14 +95,14 @@
     function show() {
       for (const [id, p] of parts) {
         const u = use(id);
-        rig.board.set(id, { fill: Math.min(1, u), state: u >= 1 ? "full" : u >= 0.7 ? "busy" : "ok", sub: raised.has(id) ? "fixed" : p.sub(base * x, u) });
+        rig.board.set(id, { fill: Math.min(1, u), state: u >= 1 && !p.pays ? "full" : u >= 0.7 ? "busy" : "ok", sub: raised.has(id) ? "fixed" : p.sub(base * x, u) });
       }
       const [first] = broken();
       raise.hidden = !first;
       if (first) {
         const p = model.parts[first];
         raise.textContent = p.fix;
-        rig.say(`**${p.name} gave out first, at ${SD.times(limit(first))} the traffic.** ${p.broke}`);
+        rig.say(`**${p.name} gave out ${raised.size ? "next" : "first"}, at ${SD.times(limit(first))} the traffic.** ${p.broke}`);
       } else {
         const next = parts.map(([id]) => id).filter((id) => !raised.has(id)).sort((a, b) => limit(a) - limit(b))[0];
         const [top, u] = worst()[0];
@@ -111,7 +111,7 @@
             ? next && limit(next) <= 1000
               ? `Holding. Next to give out: ${model.parts[next].name}, at ${SD.times(limit(next))}.`
               : "Holding. Nothing left on this board gives out before 1,000 times the traffic."
-            : x === 1
+            : x === 1 && base === model.base.value
               ? model.calm
               : `Holding. The busiest part is ${model.parts[top].name}, ${SD.num(u * 100)}% used.`,
         );
@@ -119,7 +119,7 @@
     }
     function turn(v) {
       x = v;
-      raised.clear();
+      if (v === 1) raised.clear(); // back at today's traffic, it starts over
       show();
       onturn?.(v, broken());
     }

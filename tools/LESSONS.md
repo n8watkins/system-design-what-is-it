@@ -126,6 +126,7 @@ Two or three "point at the line" questions.
       no: "...",                                     // shown if they choose it and it's wrong
       broke: "...",                                  // what happens when it's full
       fix: "Keep less, for less time",               // the words on the button that lifts the limit
+      pays: true,                                    // only if passing the limit costs money and turns nothing away
     },
   },
 }
@@ -178,6 +179,7 @@ board: {
 - A link's `kind` is nothing for the main flow, `"thin"` for side trips, `"off"` for one that isn't used, `"bad"` for a broken one.
 - Lines run square to the page. If two boxes share neither a row nor a column, `way` picks the route: `"down"`, `"across"`, `"jog"`, `"step"`, or round the outside with `"over"`, `"under"`, `"left"`, `"right"`. `smallWay` is for phones.
 - `shift` moves a line sideways, so a pair there and back can sit side by side. `[start, end]` moves each end by its own amount. `smallShift` is for phones. `labelSide: -1` puts the label on the other side.
+- The phone layout starts below 620 pixels. `breakAt: 760` starts it sooner, for a board with long names. `boxWidth` is the widest a box gets, 184 unless you say so.
 - Keep it under nine boxes. The tool tells you when a line runs behind a box, two lines lie on top of each other, or a label or caption doesn't fit, at every setting of the dial.
 
 ## The simulation kit

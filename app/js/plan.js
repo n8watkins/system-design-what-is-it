@@ -12,13 +12,15 @@
   /** { state: "new" | "begun" | "done", strength: 0 to 1 or null } */
   SD.standing = (id) => {
     const d = SD.store.get("lesson-" + id);
-    const marks = [...Object.values(d.code || {}).map(mark), mark(d.load), ...Object.values(d.recall || {}).map(mark), mark(d.exercise)].filter((m) => m !== null);
+    // Its own recall questions count as they stand today, whichever lesson they were asked in.
+    const cards = (SD.lessons[id]?.recall || []).map((_, n) => SD.recall.card(`${id}:${n}`)).map((c) => (c ? c.right / c.seen : null));
+    const marks = [...Object.values(d.code || {}).map(mark), mark(d.load), ...cards, mark(d.exercise)].filter((m) => m !== null);
     if (d.say?.got?.length) {
       const share = d.say.got.filter(Boolean).length / d.say.got.length;
       marks.push(share, share);
     }
     return {
-      state: d.done ? "done" : d.step ? "begun" : "new",
+      state: d.done ? "done" : d.step || d.guess ? "begun" : "new",
       strength: marks.length ? marks.reduce((a, b) => a + b, 0) / marks.length : null,
     };
   };
@@ -47,11 +49,25 @@
       interview: w.interview,
     }));
   };
-  SD.nextLesson = () => {
+  /** What to do next: { hash, title, begun }, or null when everything is done. First what they left
+      half done, then the interview of a week they've finished, then the next new lesson. */
+  SD.next = () => {
     const order = SD.order().filter((id) => SD.lessons[id]);
-    const begun = order.find((id) => SD.standing(id).state === "begun");
-    const id = begun || order.find((x) => SD.standing(x).state === "new");
-    return id ? { id, lesson: SD.lessons[id], begun: !!begun } : null;
+    const lesson = (id) => ({ hash: "lesson-" + id, title: SD.lessons[id].title });
+    const left = (id) => {
+      const d = SD.store.get("lesson-" + id);
+      return d.done ? d.guess && !d.say : d.step || d.guess; // a finished one can be taken again
+    };
+    const weeks = SD.schedule().map((w, i) => ({ ...w, talk: { hash: "interview-" + w.interview, title: `the week ${i + 1} interview`, interview: true } })).filter((w) => SD.interviews?.[w.interview]);
+    const begun = [...order.filter(left).map(lesson), ...weeks.filter((w) => SD.store.get(w.talk.hash).turns?.length).map((w) => w.talk)];
+    if (begun.length) return { ...begun.sort((a, b) => SD.store.get(b.hash).t - SD.store.get(a.hash).t)[0], begun: true };
+    const fresh = order.find((id) => SD.standing(id).state === "new");
+    const over = weeks.find((w) => {
+      const mine = w.lessons.filter((id) => SD.lessons[id]);
+      return mine.length && mine.every((id) => SD.standing(id).state === "done") && !SD.lastScore(w.interview);
+    });
+    if (over) return { ...over.talk, after: fresh && lesson(fresh) };
+    return fresh ? lesson(fresh) : null;
   };
   /** Finished lessons that need another look, weakest first. */
   SD.weak = () =>
@@ -63,7 +79,7 @@
 
   /* ---------- recall ----------
      Every question is a card. Right first time moves it further away; a miss brings
-     it back tomorrow. */
+     it back tomorrow. Right before it was due proves little, so then it stays where it is. */
   const GAPS = [1, 3, 7, 16, 35];
   const addDays = (n, from) => {
     const d = from ? new Date(from + "T12:00:00") : new Date();
@@ -79,8 +95,9 @@
     mark(id, ok) {
       const cards = { ...(SD.store.get("recall").cards || {}) };
       const old = cards[id] || { box: 0, seen: 0, right: 0 };
-      const box = ok ? Math.min(old.box + 1, GAPS.length) : 1;
-      cards[id] = { box, seen: old.seen + 1, right: old.right + (ok ? 1 : 0), due: addDays(ok ? GAPS[box - 1] : 1) };
+      const early = ok && old.due > SD.today();
+      const box = early ? old.box : ok ? Math.min(old.box + 1, GAPS.length) : 1;
+      cards[id] = { box, seen: old.seen + 1, right: old.right + (ok ? 1 : 0), due: early ? old.due : addDays(GAPS[box - 1]) };
       SD.store.set("recall", { cards });
     },
     /** Every card from a finished lesson. One that hasn't been asked yet is due the day after the lesson. */
@@ -109,5 +126,12 @@
       }
       return out.sort((a, b) => a.rank - b.rank)[0];
     },
+  };
+
+  /** Writes how many questions are due beside Recall, in the menu on every page. */
+  SD.menu = () => {
+    const link = document.querySelector('.top nav a[href="#recall"]');
+    const n = SD.recall.due().length;
+    SD.swap(link, "Recall", n ? SD.h("b.count", null, String(n), SD.h("span.visually-hidden", null, " due")) : null);
   };
 }

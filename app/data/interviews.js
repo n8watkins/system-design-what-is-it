@@ -69,7 +69,7 @@ SD.interviews = {
       ],
       communication: [
         "Said the plan before starting each part",
-        "Drew while talking, and kept the board readable",
+        "Drew each part they described, with a clear name",
         "Answered the question that was asked, then moved on",
         "Checked in with the interviewer at least twice",
       ],
@@ -152,7 +152,7 @@ SD.interviews = {
       ],
       communication: [
         "Said the plan before starting each part",
-        "Drew while talking, and kept the board readable",
+        "Drew each part they described, with a clear name",
         "Answered the question that was asked, then moved on",
         "Checked in with the interviewer at least twice",
       ],
@@ -162,7 +162,7 @@ SD.interviews = {
       "**Estimates.** 100,000 a minute is about 1,700 a second. If a check takes half a second, about 850 are in the air at once. If a big host dies and 8,000 sites take the full 10 seconds, that's about 1,300 more, and as many again for the second checks. So size the checkers for about 3,400. Results: 144 million a day at 50 bytes is 7 GB a day, or 650 GB in 90 days.",
       "**Design.** A scheduler puts due sites on a queue, spread across the minute. Checkers take them, time the request and write the result to a store built for time, apart from the list of sites. A failure goes on a fast queue for a checker in another region. If that fails too, the site's one state row changes to down, and the alert job is saved in the same transaction. A separate alerter sends it.",
       "**Depth: the checks.** The scheduler holds a lease, so a standby can take over within seconds, and it starts with the sites whose next check is overdue. If over a third of the checks from one region fail while other regions are fine, stop trusting that region.",
-      "**Depth: the alerts.** When a big host dies, each owner gets one message that lists their sites, from a queue that goes as fast as the provider allows. If the alerter crashes, the job is still in the database. Each alert has a key made of the outage and the channel, so a retry can't send it twice.",
+      "**Depth: the alerts.** When a big host dies, each owner gets one message that lists their sites, from a queue that goes as fast as the provider allows. If the alerter crashes, the job is still in the database. Each message has a key of its own, saved with the outages it lists, so a retry repeats that message and doesn't make a new one.",
       "**Trade-offs.** Confirming adds about 10 seconds. Without it, 0.1% of 144 million checks is 144,000 false alarms a day. With it, two blips have to happen by chance, and that's about 144. Checking every 30 seconds would halve the wait and double the cost. A second region costs more to run, but one region can't tell its own bad minute from yours. Keep every result for a week and hourly averages for 90 days: about 60 GB, and an old blip loses its detail.",
       "**Wrap up.** Something outside the system has to watch it: a tiny checker at another provider that expects to hear from it every minute.",
     ],

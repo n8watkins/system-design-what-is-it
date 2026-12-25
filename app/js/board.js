@@ -435,6 +435,7 @@
       board,
       out,
       scope,
+      status,
       controls,
       side,
       say(text) {
@@ -474,12 +475,14 @@
     };
     let turn = 0;
     let waits = [];
+    let hold = () => {};
     /** Plays steps one after another. A new story, or Start again, ends the old one.
         rig.story(async (t) => { await t.go("ask"); await t.wait(1); ... }) */
     rig.story = (fn) => {
       const mine = ++turn;
       waits = [];
       board?.clear();
+      hold(false);
       return fn({
         go: (link, options) => new Promise((ok) => board.send(link, { ...options, then: () => mine === turn && ok() })),
         wait: (seconds) => new Promise((ok) => waits.push({ left: seconds, ok })),
@@ -491,7 +494,6 @@
       board?.clear();
     };
     const run = setup(rig) || {};
-    let hold = () => {};
     if (board || run.tick) {
       const loop = SD.loop(el, (dt) => {
         board?.step(dt);

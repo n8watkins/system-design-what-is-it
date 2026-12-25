@@ -48,7 +48,13 @@
 
   let voice = null;
   let aloud = false;
-  const found = SD.use("tts").then((t) => (voice = t));
+  let reading = () => {}; // draws the button that says whether questions are read aloud
+  SD.use("tts").then((t) => {
+    voice = t;
+    reading();
+    // After their own Stop, claude.ai stays silent until they press something that asks for it.
+    t?.onState(({ reason }) => reason === "viewer_stopped" && ((aloud = false), reading()));
+  });
   const marking = new Map(); // what Claude is marking now. Kept here, so leaving and coming back doesn't ask twice.
 
   const rules = (x) => `You are a senior engineer running a 40-minute system design interview for a software developer job. Stay in that role.
@@ -88,7 +94,14 @@ How to behave:
     return { scores, best: text(all.best), fix: text(all.fix) || weakest(scores) };
   }
 
-  SD.page("interviews", () =>
+  SD.page("interviews", () => {
+    const root = h("div");
+    const draw = () => SD.swap(root, list());
+    SD.onleave(SD.store.onchange(draw));
+    draw();
+    return root;
+  });
+  const list = () =>
     h(
       "div",
       null,
@@ -124,8 +137,7 @@ How to behave:
           h("p", null, h("a.button", { href: "#sheet" }, "Open the cheat sheet")),
         ),
       ),
-    ),
-  );
+    );
 
   SD.page("interview", (id) => {
     const raw = SD.interviews[id];
@@ -168,17 +180,17 @@ How to behave:
       );
     }
     async function begin(e) {
-      e.currentTarget.disabled = true;
-      await SD.store.ready;
+      await SD.store.steady(e.currentTarget);
       if (!root.isConnected) return;
       // It may have been started on another device.
-      if (!doc().turns?.length) SD.store.set(key, { turns: [], used: 0, board: null, started: SD.today(), ended: null });
+      if (!doc().turns?.length) SD.store.restart(key, { turns: [], used: 0, board: null, started: SD.today(), ended: null });
       room();
     }
 
     function room() {
       const x = open(raw);
       const turns = [...(doc().turns || [])];
+      const { round } = doc();
       const asking = new AbortController();
       const gone = asking.signal;
       let used = doc().used || 0;
@@ -195,13 +207,12 @@ How to behave:
       const note = h("p.small.quiet", { role: "status" });
       const end = h("button", { type: "button", onclick: leaving }, FINISH);
       const read = h("button", { type: "button", hidden: true, onclick: () => (aloud = !aloud, reading(), aloud ? say(turns.filter((t) => t.who === "them").at(-1)?.text) : voice.stop().catch(() => {})) });
-      function reading() {
+      reading = () => {
         read.hidden = !voice;
         read.setAttribute("aria-pressed", String(aloud));
         read.textContent = aloud ? "Stop reading aloud" : "Read questions aloud";
-      }
+      };
       reading();
-      found.then(reading);
 
       const say = (text) => aloud && voice && text && voice.speak(text.slice(0, 1900)).catch((e) => e?.code === "not_granted" && (read.hidden = true));
       const bubble = (t) => h("div.turn." + t.who, null, h("p", null, h("strong", null, t.who === "them" ? "Interviewer" : "You")), paras(t.text.split(/\n{2,}/)));
@@ -219,20 +230,22 @@ How to behave:
         if (used % 30 === 0) SD.store.set(key, { used });
         tick();
       }, 1000);
+      let watch = () => {};
       shut = () => {
         shut = () => {};
+        watch();
         clearInterval(ticking);
         clearTimeout(sure);
         asking.abort();
         voice?.stop().catch(() => {});
-        if (used > (doc().used || 0)) SD.store.set(key, { used });
+        if (doc().round === round && doc().turns?.length && used > (doc().used || 0)) SD.store.set(key, { used });
       };
 
       function put(who, text) {
         const t = { who, text, at: used };
         if (who === "me") t.boxes = board.value.boxes.length;
         turns.push(t);
-        SD.store.set(key, { turns: turns.slice(-60), used });
+        SD.store.set(key, { turns: [...turns], used });
         const el = bubble(t);
         talk.append(el);
         el.scrollIntoView({ block: "nearest", behavior: SD.reduced() ? "auto" : "smooth" });
@@ -302,14 +315,15 @@ How to behave:
       async function finish() {
         if (over) return;
         over = true;
-        shut();
         const rest = await box.read();
+        if (rest.length < 2 && !turns.some((t) => t.who === "me")) {
+          over = false;
+          note.textContent = "Say something first, or there's nothing to mark.";
+          return box.field.focus();
+        }
+        shut();
         if (rest.length > 1) put("me", rest);
         box.clear();
-        if (!turns.some((t) => t.who === "me")) {
-          SD.store.set(key, { turns: null, started: null });
-          return lobby();
-        }
         SD.store.set(key, { ended: SD.today() });
         mark();
       }
@@ -317,16 +331,31 @@ How to behave:
       const title = h("h1.visually-hidden", { tabindex: -1 }, x.title);
       const place = h("div.room", null, h("section", { "aria-label": "Conversation" }, title, talk, h("div.stack-gap.reply", null, box.el, h("div.row", null, send, box.mic, read), note)), h("section.desk", { "aria-label": "Whiteboard" }, h("h2", null, "Whiteboard"), board.el));
       SD.swap(root, h("div.roombar", null, h("div", null, lamps, part), clock, end), place);
-      if (!turns.length) put("them", x.opening);
+      if (!turns.length) put("them", x.opening), say(x.opening);
       else turns.forEach((t) => talk.append(bubble(t)));
       tick();
 
-      // What they said on another device comes first, so nothing here can write over it.
+      /** Whether the interview still stands where this page left it. */
+      const here = () => {
+        const { turns: now, ended, round: r } = doc();
+        return over || (r === round && !ended && now?.length === turns.length && now.at(-1)?.text === turns.at(-1)?.text);
+      };
+      /** It went on in another tab or on another device. Two rooms at once would ask everything twice. */
+      function elsewhere() {
+        shut();
+        if (!doc().started && !doc().attempts) return SD.show(); // the whole course was started again
+        const done = !doc().turns?.length || doc().ended;
+        SD.swap(root, band(h("h1", null, "This interview went on somewhere else"), h("p", null, `You ${done ? "finished" : "carried on with"} it in another tab or on another device. Nothing is lost.`), h("p", null, h("button.go", { type: "button", onclick: SD.show }, done ? "See how it went" : "Carry on here"))));
+      }
+      // What they said on another device comes first.
       place.inert = true;
+      const slow = setTimeout(() => (note.textContent = "Looking in your account for the rest of this interview…"), 700);
       SD.store.ready.then(async () => {
+        clearTimeout(slow);
         if (gone.aborted) return;
-        const now = doc().turns || [];
-        if (now.length !== turns.length || now.at(-1)?.text !== turns.at(-1)?.text) return shut(), room();
+        note.textContent = "";
+        if (!here()) return SD.show();
+        watch = SD.store.onchange(() => here() || elsewhere());
         place.inert = false;
         if (document.activeElement === document.body) title.focus({ preventScroll: true });
         await SD.coach.known;
@@ -401,8 +430,8 @@ Reply with only JSON: {${CRITERIA.map(([c]) => `"${c}": {"score": 1, "why": "one
       SD.swap(root,
         band(
           h("h1", null, "Mark your interview"),
-          h("p", null, why ? why + " Mark yourself, or ask Claude again. " : "", "Tick what you said or drew without being handed it."),
-          why && SD.coach.ready ? h("p", null, h("button", { type: "button", onclick: mark }, "Ask Claude again")) : null,
+          h("p", null, SD.coach.sorry(why), "Tick what you said or drew without being handed it."),
+          SD.coach.again(why, mark),
           CRITERIA.map(([c, name]) => h("section.marking.stack-gap", null, h("h3", null, name), SD.selfcheck(x.strong[c] || [], { onchange: (g) => (got[c] = g) }))),
           h("button.go", { type: "button", onclick: done }, "See my marks"),
         ),
@@ -413,7 +442,7 @@ Reply with only JSON: {${CRITERIA.map(([c]) => `"${c}": {"score": 1, "why": "one
       const { turns, used = 0, attempts } = doc();
       // It may be saved already, when they left this page and came back while it was being marked.
       if (turns?.length) {
-        const attempt = { ...result, date: SD.today(), minutes: Math.max(1, Math.round(used / 60)) };
+        const attempt = { ...result, t: Date.now(), date: SD.today(), minutes: Math.max(1, Math.round(used / 60)) };
         SD.store.set(key, { attempts: [...(attempts || []), attempt].slice(-8), turns: null, started: null, ended: null, last: turns });
       }
       if (!root.isConnected) return;
