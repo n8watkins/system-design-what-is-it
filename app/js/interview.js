@@ -118,8 +118,8 @@ How to behave:
             SD.weeks.map((w, i) => {
               const last = SD.lastScore(w.interview);
               const x = last ? open(SD.interviews[w.interview]) : SD.interviews[w.interview];
-              const { turns, ended } = SD.store.get("interview-" + w.interview);
-              const begun = turns?.length;
+              const { ended } = SD.store.get("interview-" + w.interview);
+              const begun = SD.underway(w.interview);
               return h(
                 "article.room-card",
                 null,
@@ -183,7 +183,7 @@ How to behave:
       await SD.store.steady(e.currentTarget);
       if (!root.isConnected) return;
       // It may have been started on another device.
-      if (!doc().turns?.length) SD.store.restart(key, { turns: [], used: 0, board: null, started: SD.today(), ended: null });
+      if (!SD.underway(id)) SD.store.restart(key, { turns: [], used: 0, board: null, started: SD.today(), ended: null });
       room();
     }
 
@@ -471,7 +471,7 @@ Reply with only JSON: {${CRITERIA.map(([c]) => `"${c}": {"score": 1, "why": "one
       );
     }
 
-    if (!doc().turns?.length) lobby();
+    if (!SD.underway(id)) lobby();
     else if (doc().ended) mark(); // they left while it was being marked
     else room();
     return root;

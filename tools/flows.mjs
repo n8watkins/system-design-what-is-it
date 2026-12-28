@@ -228,6 +228,17 @@ const say = async (page, scope, text = ANSWER) => {
   await page.waitForTimeout(350);
 };
 const button = (page, text) => page.locator("button", { hasText: text });
+/** A finger on a page. The browser itself works out whether it's a tap, a drag or a scroll. */
+const finger = async (page) => {
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  const drag = async ([first, ...rest]) => {
+    await touch("touchStart", first);
+    for (const spot of rest) await touch("touchMove", spot), await page.waitForTimeout(20);
+    await touch("touchEnd");
+  };
+  return { drag, tap: (spot) => drag([spot]) };
+};
 /** Finishes an interview. Early on it asks whether they're sure. */
 const finish = async (page) => {
   await button(page, "Finish and get marked").click();
@@ -780,8 +791,7 @@ const journeys = {
 
   async "turning the dial with a finger"(it) {
     const page = await it.open("start", { mode: "none", device: devices["Pixel 7"] });
-    const cdp = await page.context().newCDPSession(page);
-    const touch = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const hand = await finger(page);
     /** Drags the dial from 1× to 100× in one go, along its edge, the way a thumb does. */
     const turn = async (scope) => {
       await page.locator(scope + " .dial svg").scrollIntoViewIfNeeded();
@@ -791,9 +801,7 @@ const journeys = {
         const a = ((-130 + (260 * i) / 24) * Math.PI) / 180;
         return { x: box.x + ((102 + 45 * Math.sin(a)) * box.width) / 204, y: box.y + ((96 - 45 * Math.cos(a)) * box.height) / 176 };
       };
-      await touch("touchStart", [spot(0)]);
-      for (let i = 1; i <= 24; i++) await touch("touchMove", [spot(i)]), await page.waitForTimeout(20);
-      await touch("touchEnd", []);
+      await hand.drag(Array.from({ length: 25 }, (_, i) => spot(i)));
       return page.getAttribute(scope + " .dial svg", "aria-valuenow");
     };
     const first = await turn(".hero");
@@ -809,14 +817,67 @@ const journeys = {
     it.ok("in a lesson too", second === "100", second);
   },
 
-  async "naming an arrow, then turning it round"(it) {
+  async "drawing with a finger"(it) {
+    const page = await it.open("interview-email", { mode: "none", device: devices["Pixel 7"] });
+    const hand = await finger(page);
+    await button(page, "Start the clock").tap();
+    for (const i of [0, 1]) await page.locator(".wb-chips button").nth(i).tap(), await page.waitForTimeout(400);
+    /** Where a box is on the screen. */
+    const spot = async (i) => {
+      const r = await page.locator(".wb-box rect").nth(i).boundingBox();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    };
+    await page.locator(".wb-surface").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(250);
+    const [from, top] = [await spot(0), await page.evaluate(() => scrollY)];
+    await hand.drag(Array.from({ length: 13 }, (_, i) => ({ x: from.x, y: from.y + i * 10 })));
+    const to = await spot(0);
+    it.ok("a box follows the finger", Math.abs(to.y - from.y - 120) < 3, `${Math.round(to.y - from.y)} of 120 px`);
+    it.ok("and the page stays still", (await page.evaluate(() => scrollY)) === top);
+    // Nothing chosen, and a box right above the bar: its buttons come up under the finger.
+    const free = await page.locator(".wb-surface").boundingBox();
+    await hand.tap({ x: free.x + free.width - 12, y: free.y + 12 });
+    await until(async () => !(await page.locator(".wb-box.on").count()));
+    await page.evaluate(() => scrollBy(0, document.querySelector(".wb-box").getBoundingClientRect().bottom - document.querySelector(".wb-tools").getBoundingClientRect().top + 2));
+    await page.waitForTimeout(400);
+    const low = await page.locator(".wb-box rect").first().boundingBox();
+    await hand.tap({ x: low.x + low.width / 2, y: low.y + low.height - 5 });
+    await page.waitForTimeout(500);
+    it.ok("a tap chooses a box, and nothing else", (await page.locator(".wb-box.on").count()) === 1 && !/Now choose/.test(await page.innerText(".wb-tools")), await page.innerText(".wb-tools"));
+    await button(page, "Draw an arrow from it").tap();
+    await page.waitForTimeout(400);
+    await hand.tap(await spot(1));
+    it.ok("and two taps join two boxes", await until(async () => (await page.locator(".wb-line").count()) === 1), await page.innerText(".wb-tools"));
+  },
+
+  async "pressing fast in a simulation"(it) {
+    const page = await it.open("start", { mode: "none" });
+    const lost = await page.evaluate(async () => {
+      const lost = [];
+      for (const id of Object.keys(SD.lessons)) {
+        SD.store.set("lesson-" + id, { step: 2, guess: { ok: true, tries: 1 } });
+        location.hash = "lesson-" + id;
+        await new Promise((r) => setTimeout(r, 150));
+        for (const b of document.querySelectorAll("#step-try .rig button:enabled")) {
+          let heard = false;
+          b.addEventListener("click", () => (heard = true), { once: true });
+          b.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 2 }));
+          if (!heard) lost.push(`${id}: ${b.innerText}`);
+        }
+      }
+      return lost;
+    });
+    it.ok("every press counts, in every lesson", !lost.length, lost.join(", "));
+  },
+
+  async "naming an arrow, then turning it around"(it) {
     const page = await it.open("interview-email", { mode: "none" });
     await button(page, "Start the clock").click();
     for (const part of ["API", "Queue"]) await page.locator(".wb-chips button", { hasText: part }).first().click();
     await button(page, "Draw an arrow from it").click();
     await page.locator('.wb-box[aria-label="API"]').click();
     await page.fill(".wb-bar input", "jobs");
-    await button(page, "Turn it round").click();
+    await button(page, "Turn it around").click();
     const line = await page.evaluate(() => SD.drawing(SD.store.get("interview-email").board));
     it.ok("one press is enough, and the name stays", line === "API -> Queue (jobs)", line);
     await page.locator(".wb-chips button", { hasText: "Queue" }).first().click();
@@ -852,13 +913,13 @@ const journeys = {
     await button(page, "Check my sketch").click();
     it.ok("and is happy without it", await page.evaluate(() => window.answer?.shown === false && window.answer.tries === 2));
 
-    // Shop, Table and News stand in a row, so this arrow has to go round the one in the middle.
+    // Shop, Table and News stand in a row, so this arrow has to go around the one in the middle.
     await join("Shop", "News");
     const lost = await page.evaluate(astray);
-    it.ok("an arrow goes round a box in its way", !lost.length, lost.join("; "));
+    it.ok("an arrow goes around a box in its way", !lost.length, lost.join("; "));
     await it.shot(page, "sketch-arrow");
 
-    // The same in two narrow columns, where there's little room to go round.
+    // The same in two narrow columns, where there's little room to go around.
     const phone = await it.open("map", { device: { viewport: { width: 360, height: 760 } } });
     phone.partial = true;
     await phone.mouse.click(4, 4); // they've begun, so the page doesn't draw itself again when their progress arrives
@@ -1092,10 +1153,20 @@ const journeys = {
       for (const id of week.lessons) if (SD.lessons[id]) SD.store.set("lesson-" + id, { step: 8, guess: { ok: true }, say: { got: [true], said: ["a", "b"] }, done: SD.today() });
     });
     it.ok("the interview comes at the end of the week", /^Next: the week \d interview$/.test(over), over);
-    await page.locator(".hero a.go").click();
-    await button(page, "Start the clock").click();
+    const look = async () => {
+      await page.locator(".hero a.go").click();
+      await button(page, "Start the clock").click();
+    };
+    const back = () => page.evaluate(() => (location.hash = "start"));
+    await look();
+    await page.waitForTimeout(1300);
+    await back();
+    const looked = await main(() => {});
+    it.ok("only looking at it doesn't count as starting it", looked === over, looked);
+    await look();
+    it.ok("and the clock starts at 40 minutes again", /^(40:00|39:5\d)$/.test(await page.innerText(".clock")) && (await turns(page)) === 1, await page.innerText(".clock"));
     await say(page, ".room");
-    await page.evaluate(() => (location.hash = "start"));
+    await back();
     await page.waitForTimeout(200);
     const talking = await main(() => {});
     it.ok("and can be carried on", /^Carry on: the week \d interview$/.test(talking), talking);

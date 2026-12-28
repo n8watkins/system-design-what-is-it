@@ -41,7 +41,7 @@
     const due = SD.recall.due().length;
     const check = SD.store.get("check");
     if (due) return ["#recall", due === 1 ? "1 question is due" : `${due} questions are due`, "Two minutes now saves a lesson later."];
-    if (!check.ratings && SD.check) return ["#check", check.answers ? "Carry on with the check" : "Take the starting check", "Not sure where to start? Eight questions, and the course then starts with your weakest areas. You can skip it."];
+    if (!check.ratings && SD.check) return ["#check", check.answers ? "Carry on with the check" : "Take the starting check", "Eight questions. The course then starts with your weakest areas."];
     if (next?.after) return ["#" + next.after.hash, "Go on to " + next.after.title.toLowerCase(), "The interview can wait a day or two. Don't skip it, because it's what the lessons are for."];
     return null;
   }

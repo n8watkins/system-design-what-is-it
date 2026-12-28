@@ -361,7 +361,7 @@ table.rows tr.bad td { color: #ff8d7c; }
 .wb-form { display: flex; gap: 8px; max-width: 420px; }
 .wb-surface { border: 2px solid var(--ink); border-radius: 8px; background: var(--raised); overflow: auto hidden; }
 .wb-surface svg { display: block; max-width: none; touch-action: pan-x pan-y; }
-.wb-box { cursor: grab; touch-action: none; }
+.wb-box { cursor: grab; }
 .wb-box rect { fill: var(--panel); stroke: var(--ink); stroke-width: 2.25; }
 .wb-box text { font: 600 15px/1 var(--display); fill: var(--ink); pointer-events: none; }
 .wb-box.on rect, .wb-box:focus-visible rect { stroke: var(--flow-ink); stroke-width: 4.5; }

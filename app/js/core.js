@@ -121,7 +121,7 @@
      Its second half would land on whatever the first half put there: the next question, or a
      choice nobody has read yet. An iPhone doesn't count taps, so those go by time and place. */
 
-  const FAST = ".rig-desk, .wb, .dial"; // here, pressing fast is the point
+  const FAST = "#step-try .rig, .rig-desk, .wb, .dial"; // here, pressing fast is the point
   let finger = false;
   let before = { at: -1000 };
   addEventListener("pointerdown", (e) => (finger = e.pointerType === "touch"), { capture: true, passive: true });

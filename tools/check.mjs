@@ -54,7 +54,7 @@ export function check(SD, id, projects) {
   need(w.lead, "why.lead: missing");
   between(w.body, 2, 5, "why.body");
   between(w.words, 2, 5, "why.words");
-  between(w.sources, 1, 5, "why.sources");
+  between(w.sources, 1, 6, "why.sources");
   for (const s of w.sources || []) need(/^https:\/\//.test(s[1]), `why.sources: ${s[0]} has no https link`);
   need(w.gave, "why.gave: missing");
   need(w.line, "why.line: missing");

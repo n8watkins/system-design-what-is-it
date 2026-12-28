@@ -81,14 +81,16 @@
 
   /* ---------- code ---------- */
 
-  const WORDS = /(\/\/.*$|\/\*.*?\*\/|^\s*\*.*$|--\s.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`?)|\b(const|let|var|function|async|await|return|if|else|for|of|in|while|new|try|catch|finally|throw|import|export|from|type|interface|class|extends|default|switch|case|break|continue|null|true|false|undefined|SELECT|INSERT|INTO|UPDATE|SET|WHERE|AND|OR|ON|CONFLICT|DO|NOTHING|VALUES|RETURNING|CREATE|UNIQUE|INDEX|TABLE|FROM|JOIN|LEFT|GROUP|ORDER|BY|LIMIT|NOT|NULL|IS|DELETE|AS|EXISTS)\b/g;
+  // An address comes first, so its // isn't taken for a comment.
+  const WORDS = /https?:\/\/[^\s"'`]*|(\/\/.*$|\/\*.*?\*\/|^\s*\*.*$|--\s.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`?)|\b(const|let|var|function|async|await|return|if|else|for|of|in|while|new|try|catch|finally|throw|import|export|from|type|interface|class|extends|default|switch|case|break|continue|null|true|false|undefined|SELECT|INSERT|INTO|UPDATE|SET|WHERE|AND|OR|ON|CONFLICT|DO|NOTHING|VALUES|RETURNING|CREATE|UNIQUE|INDEX|TABLE|FROM|JOIN|LEFT|GROUP|ORDER|BY|LIMIT|NOT|NULL|IS|DELETE|AS|EXISTS)\b/g;
   function tint(line, plain) {
     if (plain) return [h("i.note", null, line)];
     const out = [];
     let last = 0;
     for (const m of line.matchAll(WORDS)) {
       if (m.index > last) out.push(line.slice(last, m.index));
-      out.push(h(m[1] !== undefined ? "i.note" : m[2] !== undefined ? "i.str" : "b", null, m[0]));
+      const kind = m[1] !== undefined ? "i.note" : m[2] !== undefined ? "i.str" : m[3] !== undefined && "b";
+      out.push(kind ? h(kind, null, m[0]) : m[0]);
       last = m.index + m[0].length;
     }
     if (last < line.length) out.push(line.slice(last));
@@ -108,6 +110,7 @@
     const x = SD.code?.[ref];
     if (!x) return h("div.say.bad", null, h("p", null, `Missing code: ${ref}`));
     let inside = false;
+    const prose = x.file.endsWith(".md"); // English, where "for" and "in" are only words
     const rows = x.lines.map((text, i) => {
       const no = x.from + i;
       const opens = text.includes("/*");
@@ -136,7 +139,7 @@
             }
           : { "data-no": no },
         h("span.no", { "aria-hidden": "true" }, String(no)),
-        h("code", { style: { paddingLeft: `${Math.min(depth, 12) + 2}ch`, textIndent: "-2ch" } }, tint(text.trimStart(), note)),
+        h("code", { style: { paddingLeft: `${Math.min(depth, 12) + 2}ch`, textIndent: "-2ch" } }, prose ? text.trimStart() : tint(text.trimStart(), note)),
       );
     });
     return h("figure.listing", null, h("figcaption", null, h("span", null, x.name), SD.cite(ref)), h("div.lines", null, rows), skip);

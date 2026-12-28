@@ -69,7 +69,7 @@
     });
     rig.controls.prepend(amount.el, raise);
 
-    /* One dot goes the whole way round. Where a part is full, some are turned away. */
+    /* One dot goes all the way around. Where a part is full, some are turned away. */
     function travel(i) {
       const step = model.flow[i];
       if (!step) return;

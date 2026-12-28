@@ -1,23 +1,21 @@
 # Progress
 
-**Now:** Step 1, question 1 of 8. Waiting for an answer.
+**Now:** the course is an app, and it's built. It still has to be published as an artifact. Nothing has been answered yet.
 
-**Next:** the other seven questions, one at a time. After question 8: what is solid, what is shaky and what is missing.
+**Next:** open the course. Take the starting check, or go straight to the first lesson. The app keeps track from there.
 
-## Step 1: starting point
+## Done
 
-Ratings wait until all eight questions are answered.
-
-| # | Question | Answer in short | Rating |
-|---|---|---|---|
-| 1 | What is the difference between latency and throughput? Give one example of a change that improves one but makes the other worse. | | |
+- **Step 1, starting point:** built into the app as eight questions. It gives no feedback until the last one, then says what's solid, shaky and missing.
+- **Step 2, projects to concepts:** the Projects page. It has the exact lines for each idea, how well each project does it, what none of them cover, and what's worth fixing.
+- **Step 3, four weeks:** 20 lessons and 4 mock interviews. The starting check decides the order.
 
 ## Weak spots
 
-Not known yet. Step 1 fills this in.
+Not known yet. The app works them out from the answers, and lists them on its first page.
 
 ## Sessions
 
 | Date | What happened |
 |---|---|
-| 2026-12-24 | Set up this repository and asked question 1. |
+| 2026-12-24 | Set up this repository. Changed from questions in chat to an app, and built it. |

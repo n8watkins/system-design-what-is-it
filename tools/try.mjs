@@ -110,7 +110,14 @@ async function drawing(width) {
   return [...out, ...page.wrong].map((f) => `at ${width}px, ${f}`);
 }
 
-const shoot = async (page, name, sel) => shots && (await page.locator(sel).first().screenshot({ path: join(shots, `${id}-${name}.png`) }));
+const shoot = async (page, name, sel) => {
+  if (!shots) return;
+  const clip = await page.locator(sel).first().evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height };
+  });
+  await page.screenshot({ path: join(shots, `${id}-${name}.png`), clip, fullPage: true }); // with fullPage, what's off the screen is painted too
+};
 
 /** Plays the simulation with tools/plays/<lesson>.mjs until every goal's lamp is lit. */
 async function play(page, tag = "") {

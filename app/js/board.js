@@ -129,7 +129,7 @@
        two boxes share neither a row nor a column:
          down    down (or up), then across      across  across, then down (or up)
          jog     across, down, across           step    down, across, down
-         over, under, left, right               round that side of both boxes
+         over, under, left, right               around that side of both boxes
        "shift" moves a line sideways, so a pair there and back sit next to each
        other. [start, end] moves the two ends by different amounts. */
     function route(l) {

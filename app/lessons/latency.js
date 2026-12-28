@@ -435,7 +435,7 @@
       right: "requests",
       why: [
         "The free plan lets one run make 50 requests. open-ping keeps 13 back for alerts, redirects and safety, so **37 checks** fit. The 38th site waits for the next run.",
-        "It's the same lesson at another size. The check still takes half a second, and now it waits 12 minutes for its turn. With 300 sites it takes 8 or 9 runs to get round them all, so each site is checked about every 100 minutes.",
+        "It's the same lesson at another size. The check still takes half a second, and now it waits 12 minutes for its turn. With 300 sites it takes 8 or 9 runs to get through them all, so each site is checked about every 100 minutes.",
         "No check fails, so no error tells you. The checks are only further apart. open-ping works out the new gap and shows it beside each site, so that's the number to watch.",
       ],
       next: [

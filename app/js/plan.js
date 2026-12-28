@@ -50,6 +50,11 @@
       interview: w.interview,
     }));
   };
+  /** Whether they're in the middle of this interview. Starting the clock and leaving again doesn't count. */
+  SD.underway = (id) => {
+    const { turns, board } = SD.store.get("interview-" + id);
+    return !!turns?.length && (turns.some((t) => t.who === "me") || !!board?.boxes?.length);
+  };
   /** What to do next: { hash, title, begun }, or null when everything is done. First what they left
       half done, then the interview of a week they've finished, then the next new lesson. */
   SD.next = () => {
@@ -60,7 +65,7 @@
       return d.done ? d.guess && !d.say : d.step || d.guess; // a finished one can be taken again
     };
     const weeks = SD.schedule().map((w, i) => ({ ...w, talk: { hash: "interview-" + w.interview, title: `the week ${i + 1} interview`, interview: true } })).filter((w) => SD.interviews?.[w.interview]);
-    const begun = [...order.filter(left).map(lesson), ...weeks.filter((w) => SD.store.get(w.talk.hash).turns?.length).map((w) => w.talk)];
+    const begun = [...order.filter(left).map(lesson), ...weeks.filter((w) => SD.underway(w.interview)).map((w) => w.talk)];
     if (begun.length) return { ...begun.sort((a, b) => SD.store.get(b.hash).t - SD.store.get(a.hash).t)[0], begun: true };
     const fresh = order.find((id) => SD.standing(id).state === "new");
     const over = weeks.find((w) => {

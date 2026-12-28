@@ -67,7 +67,7 @@
       const k = Math.min((W / 2 + pad) / (Math.abs(dx) || 0.001), (H / 2 + pad) / (Math.abs(dy) || 0.001));
       return [cx + dx * k, cy + dy * k];
     }
-    /** The way a line goes: straight, or round a box that stands in between. From p to q, bending towards via. */
+    /** The way a line goes: straight, or around a box that stands in between. From p to q, bending towards via. */
     function route(a, b, l) {
       const others = boxes.filter((x) => x.id !== l.from && x.id !== l.to).map(px);
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -149,6 +149,7 @@
           words.map((t, i) => s("text", { "text-anchor": "middle", y: words.length === 1 ? 5 : i * 17 - 3 }, t)),
         );
         g.addEventListener("pointerdown", (e) => grab(e, b, g));
+        g.addEventListener("touchstart", (e) => e.preventDefault()); // or a finger scrolls the page and leaves the box behind
         g.addEventListener("keydown", (e) => {
           const move = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] }[e.key];
           if (move) {
@@ -247,7 +248,7 @@
         SD.swap(bar,
           h("strong", null, `${title(l.from)} to ${title(l.to)}`),
           label,
-          button("Turn it round", () => {
+          button("Turn it around", () => {
             [l.from, l.to] = [l.to, l.from];
             draw();
             save();
