@@ -12,7 +12,7 @@ The learner asked for a course they can use, instead of questions in chat.
 So the starting check, the lessons, the recall questions and the interviews all happen in the app in `app/`.
 **Don't quiz them in chat unless they ask you to.**
 
-It isn't published yet. It will be a claude.ai artifact called "System design: what is it?". Once it's up, find it with `list_artifacts`, and correct this line.
+It's a private claude.ai artifact called "System design: what is it?". Find it with `list_artifacts`.
 Their progress is in the artifact's database, at `data/users/<their id>`: one document for each lesson, interview and story, and one each for the check and recall. Read it with `db_list` and `db_get` before you talk about how they're doing.
 
 - **Four weeks, five lessons a week.** After the starting check, the weakest areas come first.

@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** the course is an app, and it's built. It still has to be published as an artifact. Nothing has been answered yet.
+**Now:** the course is an app, and it's ready to start. Nothing has been answered yet.
 
 **Next:** open the course. Take the starting check, or go straight to the first lesson. The app keeps track from there.
 
@@ -19,3 +19,4 @@ Not known yet. The app works them out from the answers, and lists them on its fi
 | Date | What happened |
 |---|---|
 | 2026-12-24 | Set up this repository. Changed from questions in chat to an app, and built it. |
+| 2026-12-28 | Put the app up as a private artifact. |
